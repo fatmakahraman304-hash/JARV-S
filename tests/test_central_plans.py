@@ -168,7 +168,7 @@ class CentralPlanTests(unittest.TestCase):
     def test_background_provider_without_tools_is_not_called(self):
         from core.tasks import brain
         provider = unittest.mock.Mock()
-        with patch("providers.registry.build", return_value=provider), \\
+        with patch("providers.registry.build", return_value=provider), \
              patch("memory.config_manager.get_provider_config", return_value={}):
             for caps in ({"tools": False}, {"tools": True, "max_tools": 0}):
                 provider.caps = caps
@@ -179,14 +179,14 @@ class CentralPlanTests(unittest.TestCase):
     def test_rejected_gemini_key_skips_shared_key_and_redacts_provider_errors(self):
         from core import gemini
         from core.tasks import brain
-        with patch.object(gemini, "api_key", return_value="secret"), \\
-             patch.object(gemini, "_LADDERS", {"smart": ("first", "second")}), \\
-             patch.object(gemini, "usable_rungs", side_effect=list), \\
-             patch.object(gemini, "_provider_rungs", return_value=("prov:chosen",)), \\
-             patch.object(gemini, "_provider_first", return_value=False), \\
-             patch.object(gemini, "_cool") as cool, \\
-             patch.object(brain, "_ask_gemini", side_effect=RuntimeError("401 secret-token")) as call, \\
-             patch.object(brain, "_ask_provider", side_effect=RuntimeError("private response body")), \\
+        with patch.object(gemini, "api_key", return_value="secret"), \
+             patch.object(gemini, "_LADDERS", {"smart": ("first", "second")}), \
+             patch.object(gemini, "usable_rungs", side_effect=list), \
+             patch.object(gemini, "_provider_rungs", return_value=("prov:chosen",)), \
+             patch.object(gemini, "_provider_first", return_value=False), \
+             patch.object(gemini, "_cool") as cool, \
+             patch.object(brain, "_ask_gemini", side_effect=RuntimeError("401 secret-token")) as call, \
+             patch.object(brain, "_ask_provider", side_effect=RuntimeError("private response body")), \
              patch("builtins.print") as log:
             with self.assertRaises(brain.NoModel) as err:
                 brain.ask("system", [], None)
