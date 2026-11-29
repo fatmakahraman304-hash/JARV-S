@@ -15,7 +15,6 @@ import secrets
 import threading
 
 from core import outcome
-from core.tasks.store import read_json, write_json
 
 _ID = re.compile(r"^c[0-9a-f]{24}$")
 _NODE = re.compile(r"^[a-z][a-z0-9_]{0,15}$")
@@ -68,12 +67,12 @@ class CognitiveCoordinator:
         return self.root / f"{ident}.json"
 
     def get(self, ident):
-        data = read_json(self._path(ident), None)
+        data = self.engine.store.read_record(self._path(ident), None)
         return data if isinstance(data, dict) and data.get("id") == ident else None
 
     def all(self):
         rows = []
-        for path in self.root.glob("c*.json"):
+        for path in self.engine.store.record_paths(self.root, "c*.json"):
             if _ID.fullmatch(path.stem):
                 doc = self.get(path.stem)
                 if doc:
@@ -155,7 +154,7 @@ class CognitiveCoordinator:
                "created": self.engine._clock(), "finished": 0, "error": "",
                "deliver": deliver if deliver in ("voice", "panel", "silent") else "voice"}
         with self.engine._lock:
-            write_json(self._path(ident), doc)
+            self.engine.store.write_record(self._path(ident), doc)
             self._active.add(ident)
             self.engine._wake.set()
         return doc
@@ -170,13 +169,13 @@ class CognitiveCoordinator:
             if not doc or doc["status"] != "running":
                 return False
             node = next((n for n in doc["nodes"] if n["id"] == node_id), None)
-            if not node or node["status"] != "pending" or self.engine.get(node["task_id"]) or self.engine.store._path(node["task_id"]).exists():
+            if not node or node["status"] != "pending" or self.engine.get(node["task_id"]) or self.engine.store.record_exists(self.engine.store._path(node["task_id"])):
                 return False
             if node["attempt"]:
                 node["alternatives"][node["attempt"] - 1] = task
             else:
                 node["task"] = task
-            write_json(self._path(ident), doc)
+            self.engine.store.write_record(self._path(ident), doc)
             self.engine._wake.set()
             return True
 
@@ -186,7 +185,7 @@ class CognitiveCoordinator:
             if not doc or doc["status"] not in ("running", "needs_review"):
                 return False
             doc["status"] = "cancelling"
-            write_json(self._path(ident), doc)
+            self.engine.store.write_record(self._path(ident), doc)
             self._active.add(ident)
             self._stop(doc)
             self.engine._wake.set()
@@ -208,7 +207,7 @@ class CognitiveCoordinator:
         status = {"cancelling": "cancelled", "stopping_failure": "failed",
                   "stopping_review": "needs_review"}[doc["status"]]
         doc.update(status=status, finished=self.engine._clock())
-        write_json(self._path(doc["id"]), doc)
+        self.engine.store.write_record(self._path(doc["id"]), doc)
         self._active.discard(doc["id"])
         if status != "cancelled":
             self._notify(doc, success=False)
@@ -298,7 +297,7 @@ class CognitiveCoordinator:
                     node["status"] = status
                     changed = True
                 continue
-            if node.get("status") != "pending" or self.engine.store._path(expected).exists():
+            if node.get("status") != "pending" or self.engine.store.record_exists(self.engine.store._path(expected)):
                 return self._halt(doc, "stopping_failure", "task record unavailable; not restarting it")
             if not all(by_id[d].get("status") == "done" for d in node["depends_on"]):
                 continue
@@ -328,14 +327,14 @@ class CognitiveCoordinator:
             doc.update(status="finished_unverified", finished=self.engine._clock())
             changed = True
         if changed:
-            write_json(self._path(doc["id"]), doc)
+            self.engine.store.write_record(self._path(doc["id"]), doc)
             if doc["status"] == "finished_unverified":
                 self._active.discard(doc["id"])
                 self._notify(doc, success=True)
 
     def _halt(self, doc, status, error):
         doc.update(status=status, error=error)
-        write_json(self._path(doc["id"]), doc)
+        self.engine.store.write_record(self._path(doc["id"]), doc)
         self._stop(doc)
 
     @staticmethod
@@ -361,7 +360,7 @@ class CognitiveCoordinator:
         doc["replans_used"] = doc.get("replans_used", 0) + 1
         # Persist before invoking the provider. After a crash we do not repeat
         # a potentially billable call with an unknown outcome.
-        write_json(self._path(ident), doc)
+        self.engine.store.write_record(self._path(ident), doc)
         self._replanning.add((ident, nid))
         try:
             threading.Thread(target=self._run_replan, args=(ident, nid, token, hint),
@@ -396,7 +395,7 @@ class CognitiveCoordinator:
                 node["task_id"] = self._task_id(ident, nid, node["attempt"])
                 node["status"] = "pending"
                 node["replan"] = {"status": "completed"}
-                write_json(self._path(ident), doc)
+                self.engine.store.write_record(self._path(ident), doc)
         except Exception as exc:
             with self.engine._lock:
                 doc = self.get(ident)
