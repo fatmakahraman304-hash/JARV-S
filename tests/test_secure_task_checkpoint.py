@@ -136,6 +136,69 @@ class SecureTaskCheckpointTests(unittest.TestCase):
         self.assertNotIn(f"{self.tid}/inputs/in.txt", files)
         self.assertTrue((self.engine.store.root / f"{self.tid}.json").exists())
 
+    def test_opt_in_artifacts_preserve_exact_bytes_and_recovery_scope(self):
+        work = self.engine.store.workdir(self.tid)
+        payload = b"\x00\xff\x80PRIVATE BINARY"
+        (work / "inputs" / "binary.bin").write_bytes(payload)
+        # Generated JSON may be incomplete; preserve its bytes as an artifact.
+        (work / "files" / "draft.json").write_bytes(b"{unfinished")
+        checkpoint.checkpoint(self.engine)
+        original = checkpoint.verify(self.engine)
+        self.assertFalse(original["artifacts_included"])
+        info = checkpoint.checkpoint(self.engine, include_artifacts=True)
+        self.assertTrue(info["artifacts_included"])
+        self.assertNotIn(payload, (self.backup / "neural_sync.sqlite3").read_bytes())
+        old = checkpoint.history(self.engine)[0]["id"]
+        with patch("core.identity.data_home", return_value=self.root):
+            restored = checkpoint.recover_to_isolated_folder(self.engine)
+            prior = checkpoint.recover_to_isolated_folder(self.engine, old)
+        self.assertEqual((restored / self.tid / "inputs" / "binary.bin").read_bytes(), payload)
+        self.assertEqual((restored / self.tid / "files" / "draft.json").read_bytes(), b"{unfinished")
+        self.assertFalse((prior / self.tid / "inputs").exists())
+        self.assertTrue((work / "inputs" / "binary.bin").exists())
+
+    def test_recovery_fingerprint_rejects_a_changed_latest_snapshot(self):
+        checkpoint.checkpoint(self.engine)
+        selected = checkpoint.verify(self.engine)
+        self.engine.store.update(self.tid, title="new title")
+        checkpoint.checkpoint(self.engine, include_artifacts=True)
+        with patch("core.identity.data_home", return_value=self.root):
+            with self.assertRaisesRegex(JournalError, "changed"):
+                checkpoint.recover_to_isolated_folder(
+                    self.engine, expected_fingerprint=selected["fingerprint"])
+            self.assertFalse((self.root / "task_recovery").exists())
+            old = checkpoint.history(self.engine)[0]["id"]
+            recovered = checkpoint.recover_to_isolated_folder(
+                self.engine, old, expected_fingerprint=selected["fingerprint"])
+        self.assertTrue((recovered / f"{self.tid}.json").exists())
+
+    def test_artifact_links_are_rejected_and_previous_snapshot_preserved(self):
+        checkpoint.checkpoint(self.engine)
+        before = checkpoint.verify(self.engine)
+        outside = self.root / "outside.txt"
+        outside.write_text("OUTSIDE PRIVATE")
+        link = self.engine.store.workdir(self.tid) / "inputs" / "link.txt"
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symbolic link creation is unavailable")
+        with self.assertRaises(ValueError):
+            checkpoint.checkpoint(self.engine, include_artifacts=True)
+        self.assertEqual(checkpoint.verify(self.engine), before)
+
+    def test_artifact_backup_action_requires_local_desktop_and_boolean(self):
+        with patch("core.tasks.desktop.ensure", return_value=self.engine):
+            result = background_tasks.background_tasks(
+                {"action": "task_checkpoint", "include_artifacts": True})
+            self.assertIn("status=failed", result)
+            result = background_tasks.background_tasks(
+                {"action": "task_checkpoint", "include_artifacts": "true"}, Mock())
+            self.assertIn("status=failed", result)
+            result = background_tasks.background_tasks(
+                {"action": "task_checkpoint", "include_artifacts": True}, Mock())
+            self.assertIn("status=done", result)
+        self.assertTrue(checkpoint.verify(self.engine)["artifacts_included"])
+
     def test_history_retains_and_recovers_previous_encrypted_version(self):
         checkpoint.checkpoint(self.engine)
         self.engine.store.save_turns(self.tid, [{"role": "user", "text": "NEW PRIVATE TURN"}])
