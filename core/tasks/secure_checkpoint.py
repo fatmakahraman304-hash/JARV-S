@@ -1,6 +1,7 @@
 """Encrypted, transactional *copy* of local task records for recovery.
 
-Live task files remain unchanged and plaintext. This is deliberately not an
+Live task records remain unchanged; encrypted-mode records are exported in memory.
+This is deliberately not an
 automatic migration or a license to restart recovered tasks. Attachments and generated files inside known task workspaces are optional;
 external reports are not included.
 """
@@ -107,13 +108,42 @@ def _candidates(engine, include_artifacts=False):
     return sorted(files, key=lambda p: str(p))
 
 
+def _live_record_paths(store):
+    """Enumerate logical records without producing plaintext files."""
+    paths = []
+    for folder in (store.root, store.root / "plans", store.root / "cognitive"):
+        if _is_link(folder) or any(folder.glob("*.json")):
+            raise JournalError("Unexpected plaintext records in encrypted task root")
+        paths.extend(store.record_paths(folder, "*.json"))
+        if len(paths) > _MAX_FILES:
+            raise ValueError("task checkpoint has too many records")
+    return sorted(paths, key=str)
+
+
 def _collect(engine, include_artifacts=False):
     root = engine.store.root
     entries, total, observed = [], 0, {}
     candidates = _candidates(engine, include_artifacts)
-    if len(candidates) > _MAX_FILES:
+    encrypted = engine.store.encrypted_records
+    logical = _live_record_paths(engine.store) if encrypted else []
+    if len(candidates) + len(logical) > _MAX_FILES:
         raise ValueError("task checkpoint has too many files")
     folded = set()
+    for path in logical:
+        rel = path.relative_to(root).as_posix()
+        _safe_path(rel)
+        if rel.casefold() in folded:
+            raise ValueError("checkpoint paths collide on case-insensitive filesystems")
+        folded.add(rel.casefold())
+        record = engine.store.read_record(path, None)
+        if record is None:
+            raise JournalError("Live record disappeared during checkpoint")
+        data = json.dumps(record, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        total += len(data)
+        if total > _MAX_BYTES:
+            raise ValueError("task checkpoint exceeds size limit")
+        entries.append({"path": rel, "sha256": hashlib.sha256(data).hexdigest(),
+                        "data": base64.b64encode(data).decode("ascii")})
     for path in candidates:
         if _is_link(path) or not path.is_file():
             raise ValueError("checkpoint source is not a regular file")
@@ -149,11 +179,14 @@ def _collect(engine, include_artifacts=False):
                         "data": base64.b64encode(data).decode("ascii")})
     if _candidates(engine, include_artifacts) != candidates or any(_is_link(p) or stamp(p.stat()) != v for p, v in observed.items()):
         raise ValueError("task files changed while creating checkpoint")
+    if encrypted and _live_record_paths(engine.store) != logical:
+        raise JournalError("Live record set changed during checkpoint")
     scope = ("task-json-turns-research-notes; includes workspace attachments and generated files; excludes external reports"
              if include_artifacts else
              "task-json-turns-research-notes; excludes attachments, generated files and reports")
     return {"version": 1, "created": time.time(), "files": entries, "total_bytes": total,
-            "scope": scope, "artifacts_included": include_artifacts}
+            "scope": scope, "artifacts_included": include_artifacts,
+            "encrypted_live_records": encrypted}
 
 
 class SnapshotLimitError(ValueError):
@@ -291,8 +324,6 @@ class TaskCheckpoint:
 
 
 def checkpoint(engine, include_artifacts=False):
-    if getattr(engine.store, "encrypted_records", False):
-        raise ValueError("Encrypted live record export is not supported yet; no incomplete snapshot was created")
     if type(include_artifacts) is not bool:
         raise ValueError("include_artifacts must be boolean")
     # Freeze scheduling and record changes; never capture worker files while a
@@ -306,7 +337,8 @@ def checkpoint(engine, include_artifacts=False):
                 archive.include_agenda(snapshot)
                 archive.save(snapshot)
     return {"files": len(snapshot["files"]), "bytes": snapshot["total_bytes"],
-            "artifacts_included": include_artifacts}
+            "artifacts_included": include_artifacts,
+            "encrypted_live_records": snapshot["encrypted_live_records"]}
 
 
 def history(engine):
@@ -324,6 +356,7 @@ def verify(engine, version=None):
         snapshot = archive.load(version)
     return {"files": len(snapshot["files"]), "bytes": snapshot["total_bytes"], "created": snapshot["created"],
             "artifacts_included": snapshot.get("artifacts_included") is True,
+            "encrypted_live_records": snapshot.get("encrypted_live_records") is True,
             "fingerprint": _fingerprint(snapshot)}
 
 
