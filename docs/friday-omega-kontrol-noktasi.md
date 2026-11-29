@@ -462,3 +462,9 @@ Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve so
 - Bitmemiş görev/grafik, geçersiz kayıt, eksik çocuk kayıtları, yetim konuşma/çalışma dizinleri, bellekteki görev ile diskteki görev uyuşmazlığı ve çalışan işçiler geçiş engeli olarak işaretlenir. Başarılı tarama veri göçüne izin değildir; dış süreçlerle tam izolasyon, kişisel ajanda/harici rapor göçü, anahtar kurtarma ve geri dönüş protokolü ayrı geliştirme gerektirir.
 - Ön kontrol sırasında eski dosyalar, yedekler ve görev durumları değiştirilmez. Gerçek kullanıcı deposunda göç yapılmadı. Kabul testleri eklendi; CI ilgili PR üzerinden doğrulanacak.
 - İncelenen kaynaklar: AGENTS.md, 29 bölüm tablosu, core/tasks/{engine,store,encrypted_records,secure_checkpoint,plans,cognitive}.py, actions/background_tasks.py ve tests/test_secure_task_checkpoint.py. #60 Blender çalışmasına dokunulmadı. Sonraki adım doğrulanmış ayrı hedefe çevrimdışı geçiş ve tekrar yürütmeyi engelleyen aktivasyon protokolü.
+
+## ASCENSION — Atomik şifreli kayıt aktarım temeli
+
+- #275 main 6e369d1a702597777c263eb1e3be1218571f9a1f üzerinde; yedi CI sonucu başarılı. AGENTS.md, 29 bölüm, son üç commit, açık PR listesi, encrypted_records.py ve test_secure_task_checkpoint.py incelendi. #60 kapsam dışı bırakıldı.
+- EncryptedRecords.import_empty boş izole hedefe tek SQLite işlemiyle yalnız ekleme yapar; kimlik, şifre doğrulaması, tekrar ve boyut sınırları uygulanır. Hata halinde işlem geri alınır. Testler eklendi, CI bekleniyor.
+- Bu yalnız altyapı metodudur; kaynak göçü, süreç koordinasyonu, ekler, anahtar kurtarma ve aktivasyon henüz yok. Gerçek kullanıcı verisi taşınmadı. Sonraki adım doğrulanmış kaynak envanterini izole hedefe bağlamak ve kesinti/aktivasyon protokolünü geliştirmek.
