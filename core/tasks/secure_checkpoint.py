@@ -34,7 +34,14 @@ def _safe_path(value):
     if not isinstance(value, str) or not value or "\\" in value or ":" in value or "\0" in value:
         raise ValueError("invalid checkpoint path")
     path = PurePosixPath(value)
-    if not path.parts or path.is_absolute() or any(part in ("", ".", "..") or part.endswith((" ", ".")) for part in path.parts):
+    reserved = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    reserved.update(prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³")
+    for part in value.split("/"):
+        if (part in ("", ".", "..") or part.endswith((" ", "."))
+                or any(ord(ch) < 32 or ch in '<>"|?*' for ch in part)
+                or part.split(".")[0].rstrip(" ").upper() in reserved):
+            raise ValueError("invalid checkpoint path")
+    if not path.parts or path.is_absolute():
         raise ValueError("invalid checkpoint path")
     return path
 
@@ -123,7 +130,10 @@ def _collect(engine, include_artifacts=False):
             raise ValueError("linked task artifacts cannot be backed up")
         if before.st_size > _MAX_BYTES - total:
             raise ValueError("task checkpoint exceeds size limit")
-        data = path.read_bytes()
+        with path.open("rb") as handle:
+            data = handle.read(_MAX_BYTES - total + 1)
+        if len(data) > _MAX_BYTES - total:
+            raise ValueError("task checkpoint exceeds size limit")
         after = path.stat()
         stamp = lambda s: (s.st_size, s.st_mtime_ns, s.st_ino)
         if stamp(before) != stamp(after) or len(data) != before.st_size:
@@ -158,8 +168,8 @@ class TaskCheckpoint:
         self._locked = True
         try:
             directory = Path(directory)
-            if directory.is_symlink():
-                raise JournalError("Checkpoint directory cannot be a symbolic link")
+            if _is_link(directory):
+                raise JournalError("Checkpoint directory cannot be a symbolic link or junction")
             database = directory / "neural_sync.sqlite3"
             had_database = database.exists()
             if (directory / "neural_sync.key").exists() and not had_database:
@@ -265,9 +275,10 @@ class TaskCheckpoint:
             total, paths = 0, set()
             for item in doc["files"]:
                 path = _safe_path(item["path"])
-                if str(path) in paths:
+                folded = str(path).casefold()
+                if folded in paths:
                     raise ValueError("duplicate checkpoint path")
-                paths.add(str(path))
+                paths.add(folded)
                 data = base64.b64decode(item["data"], validate=True)
                 total += len(data)
                 if total > _MAX_BYTES or hashlib.sha256(data).hexdigest() != item["sha256"]:
@@ -323,8 +334,8 @@ def recover_to_isolated_folder(engine, version=None, expected_fingerprint=None):
     from core.identity import data_home
     base = data_home() / "task_recovery"
     base.mkdir(parents=True, exist_ok=True)
-    if base.is_symlink():
-        raise ValueError("recovery directory cannot be a symbolic link")
+    if _is_link(base):
+        raise ValueError("recovery directory cannot be a symbolic link or junction")
     staging = Path(tempfile.mkdtemp(prefix=".partial-", dir=base))
     destination = base / ("recovery-" + secrets.token_hex(12))
     try:
