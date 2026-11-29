@@ -42,12 +42,57 @@ def evaluate(call, tier):
                "elapsed_ms": round((time.monotonic() - start) * 1000) if status in ("passed", "failed") else None}
 
 
+def evaluate_tools(call, tier):
+    """Synthetic tool declarations only; the returned calls are never executed."""
+    from core.tasks.brain import NoModel
+    cases = (
+        ("turkish_tool_choice", "Takvimde 09:30 saatini kontrol et; yalnızca check_slot aracını çağır.",
+         "check_slot", {"time": "09:30"}),
+        ("turkish_tool_argument", "18:45 saatini kontrol et. Yalnızca check_slot aracını çağır.",
+         "check_slot", {"time": "18:45"}),
+    )
+    decls = [{"name": "check_slot", "description": "Check a synthetic time slot",
+              "parameters": {"type": "OBJECT", "properties": {"time": {"type": "STRING"}},
+                             "required": ["time"]}},
+             {"name": "check_weather", "description": "Check synthetic weather",
+              "parameters": {"type": "OBJECT", "properties": {"city": {"type": "STRING"}},
+                             "required": ["city"]}}]
+    for name, prompt, expected_name, expected_args in cases:
+        start = time.monotonic()
+        row = {"case": name, "tier": tier, "status": "unavailable", "route": None,
+               "model": None, "input_tokens": None, "output_tokens": None,
+               "cost_usd": None, "elapsed_ms": None, "failed_routes": None}
+        try:
+            reply = call("Follow the synthetic user's instruction; do not use prose instead of a tool.",
+                         [{"role": "user", "text": prompt}], decls,
+                         tier=tier, verified_models=True)
+            calls = reply.get("calls") or []
+            passed = (len(calls) == 1 and calls[0].get("name") == expected_name
+                      and calls[0].get("args") == expected_args)
+            row.update(status="passed" if passed else "failed",
+                       route=reply.get("route"), model=reply.get("reported_model"),
+                       input_tokens=reply.get("input_tokens"), output_tokens=reply.get("output_tokens"),
+                       failed_routes=reply.get("failed_routes"),
+                       elapsed_ms=round((time.monotonic() - start) * 1000))
+        except NoModel:
+            pass
+        except Exception:
+            row["status"] = "error"
+        yield row
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", required=True, action="store_true", help="send three synthetic prompts")
     parser.add_argument("--tier", choices=("fast", "smart"), default="fast")
+    parser.add_argument("--task-tools", action="store_true",
+                        help="evaluate the actual background tool-calling route; no tools are executed")
     args = parser.parse_args()
-    from core.gemini import call
-    results = list(evaluate(call, args.tier))
+    if args.task_tools:
+        from core.tasks.brain import ask
+        results = list(evaluate_tools(ask, args.tier))
+    else:
+        from core.gemini import call
+        results = list(evaluate(call, args.tier))
     print(json.dumps(results, ensure_ascii=False, indent=2))
     raise SystemExit(int(any(row["status"] != "passed" for row in results)))
