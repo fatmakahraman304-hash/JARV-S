@@ -143,7 +143,12 @@ class CognitiveEngineTests(unittest.TestCase):
 
     def test_restart_after_tasks_created_but_before_graph_checkpoint(self):
         doc = self.graph()
-        with patch("core.tasks.cognitive.write_json", side_effect=OSError("simulated interruption")):
+        write = self.engine.store.write_record
+        def interrupt(path, value):
+            if path.parent == self.engine.cognitive.root:
+                raise OSError("simulated interruption")
+            return write(path, value)
+        with patch.object(self.engine.store, "write_record", side_effect=interrupt):
             with self.assertRaises(OSError):
                 self.engine.cognitive.advance()
         self.assertEqual(len(self.engine.store.all()), 2)
