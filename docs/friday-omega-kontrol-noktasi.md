@@ -411,6 +411,14 @@ Başlangıç `main`: `d5a7f7ede37418d3400c7b4f75eeec03a0b488d4`; #252–#264 kor
 - Temiz Windows/Linux panel kabulü, python-multipart bulunmadığında FastAPI yükleme rotasının hatayla açıldığını ortaya çıkardı. Gerçek dağıtım bağımlılığı kontrolü eklendi. Dosya yükleme paketi olmadan görev durumu çalışabilir.
 
 
+## ASCENSION — Görev dosyalarının isteğe bağlı şifreli yedeği
+
+- Kullanıcı açıkça istediğinde masaüstündeki task_checkpoint aracı include_artifacts=true ile mevcut görevlerin inputs/ ve files/ klasörlerindeki normal dosyaları sürümlü şifreli kopyaya dahil edebilir. Varsayılan eski kapsam korunur; harici raporlar, rastgele bilgisayar klasörleri ve bilinmeyen görevler dahil değildir.
+- Eski ve yeni yedekler aynı sürüm biçiminde okunur. Dosya/snapshot boyutu, bağlantı reddi, görev kökü sınırı, SHA-256 doğrulaması ve şifreli disk bütçesi uygulanır. Harici süreçlerle yarışlara karşı tam dosya sistemi izolasyonu sağlanmaz.
+- Kurtarma onayı, doğrulanan snapshot içeriğine bağlanır: onay beklerken en son yedek değişirse kurtarma durur. Dosyalar ayrı yerel klasöre okunabilir biçimde çıkarılır; otomatik açılmaz veya çalıştırılmaz.
+- Canlı arka plan görevleri ve grafikler henüz şifreli depoya geçirilmemiştir. Eski sürüme geri dönüş ve canlı veri göçü doğrulanmadan mevcut dosyalar kaldırılmaz.
+- İkili dosyaların birebir kurtarılması, eski kapsam, değişmiş yedek reddi, bağlantı reddi ve masaüstü şartı için testler eklendi. CI sonuçları ilgili PR üzerinden doğrulanmalıdır. Fiziksel cihaz ve GÜNCELLE kabulü yapılmadı.
+
 ## 2026-11-29 — ASCENSION: Windows ortak yürütme ve disk gözlemi
 
 Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve sonraki WiZ değişikliği korunur.
@@ -420,11 +428,3 @@ Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve so
 - Birim testleri geçersiz klavye değerlerini, ortak şifreli günlük ve geri almayı, masaüstü şartını, disk sayaç farklarını ve eksik/sıfırlanmış sayaçları kapsar. İzole Windows çalıştırıcısı için gerçek klavye ayarı değiştirme ve geri yükleme testi eklenmiştir. Sonuçlar ilgili PR'ın CI çalıştırmalarından doğrulanmalıdır. Bu oturumda yerel Git klonu ağ erişimi nedeniyle kurulamadı.
 - Canlı şifreli görev göçü, kapsamlı Windows yönetimi, OmniVision, Telegram, GPU ve olay günlüğü analizi, cihaz görev aktarımı, Multi-Brain ve diğer Omega bölümleri hâlâ açık. Kullanıcının fiziksel cihazı, gerçek model hesabı ve GÜNCELLE kurulumu test edilmedi. Bu bir ara geliştirmedir.
 
-
-## ASCENSION — Görev dosyalarının isteğe bağlı şifreli yedeği
-
-- Kullanıcı açıkça istediğinde masaüstündeki task_checkpoint aracı include_artifacts=true ile mevcut görevlerin inputs/ ve files/ klasörlerindeki normal dosyaları sürümlü şifreli kopyaya dahil edebilir. Varsayılan eski kapsam korunur; harici raporlar, rastgele bilgisayar klasörleri ve bilinmeyen görevler dahil değildir.
-- Eski ve yeni yedekler aynı sürüm biçiminde okunur. Dosya/snapshot boyutu, bağlantı reddi, görev kökü sınırı, SHA-256 doğrulaması ve şifreli disk bütçesi uygulanır. Harici süreçlerle yarışlara karşı tam dosya sistemi izolasyonu sağlanmaz.
-- Kurtarma onayı, doğrulanan snapshot içeriğine bağlanır: onay beklerken en son yedek değişirse kurtarma durur. Dosyalar ayrı yerel klasöre okunabilir biçimde çıkarılır; otomatik açılmaz veya çalıştırılmaz.
-- Canlı arka plan görevleri ve grafikler henüz şifreli depoya geçirilmemiştir. Eski sürüme geri dönüş ve canlı veri göçü doğrulanmadan mevcut dosyalar kaldırılmaz.
-- İkili dosyaların birebir kurtarılması, eski kapsam, değişmiş yedek reddi, bağlantı reddi ve masaüstü şartı için testler eklendi. CI sonuçları ilgili PR üzerinden doğrulanmalıdır. Fiziksel cihaz ve GÜNCELLE kabulü yapılmadı.
