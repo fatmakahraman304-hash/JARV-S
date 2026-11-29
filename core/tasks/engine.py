@@ -125,8 +125,8 @@ def default_context() -> dict:
 class TaskEngine:
     def __init__(self, root, reports_dir, agents_dirs, notify=None, max_parallel: int = 2,
                  tools_factory=None, ask_fn=None, clock=time.time, tick: float = 1.0,
-                 log=print, context_fn=None, autostart: bool = True):
-        self.store = TaskStore(Path(root))
+                 log=print, context_fn=None, autostart: bool = True, *, encrypted_records=False):
+        self.store = TaskStore(Path(root), encrypted_records=encrypted_records)
         self.reports_dir = Path(reports_dir)
         self.agents_dirs = [Path(d) for d in agents_dirs]
         self.notify = notify or (lambda *_a: None)
@@ -145,9 +145,13 @@ class TaskEngine:
         self._agents = None
         from core.tasks.plans import PlanCoordinator
         from core.tasks.cognitive import CognitiveCoordinator
-        self.plans = PlanCoordinator(self)
-        self.cognitive = CognitiveCoordinator(self)
-        self._recover()
+        try:
+            self.plans = PlanCoordinator(self)
+            self.cognitive = CognitiveCoordinator(self)
+            self._recover()
+        except Exception:
+            self.store.close()
+            raise
         self._thread = None
         if autostart:
             self.start_scheduler()
@@ -180,6 +184,18 @@ class TaskEngine:
         deadline = time.monotonic() + wait
         for th in workers:
             th.join(max(0.0, deadline - time.monotonic()))
+
+    def close(self, wait: float = 5.0) -> None:
+        """Stop the scheduler and workers before releasing the record lock."""
+        deadline = time.monotonic() + max(0.0, wait)
+        self.shutdown(wait=max(0.0, deadline - time.monotonic()))
+        if self._thread is not None:
+            self._thread.join(max(0.0, deadline - time.monotonic()))
+        with self._lock:
+            if ((self._thread is not None and self._thread.is_alive())
+                    or any(worker.is_alive() for worker in self._workers.values())):
+                raise RuntimeError("Task engine still active; record store retained")
+            self.store.close()
 
     def _recover(self) -> None:
         for t in self.store.all():
@@ -220,7 +236,7 @@ class TaskEngine:
         if task_id is not None and not re.fullmatch(r"t[0-9a-f]{24}-[1-6]", task_id):
             raise ValueError("invalid planned task id")
         tid = task_id or new_id()
-        if self.store.get(tid) or self.store._path(tid).exists():
+        if self.store.get(tid) or self.store.record_exists(self.store._path(tid)):
             raise ValueError("task id already exists")
         copied = self._copy_inputs(tid, files or [])
         not_before = float(not_before or 0)

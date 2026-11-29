@@ -14,7 +14,6 @@ import re
 import secrets
 
 from core import outcome
-from core.tasks.store import read_json, write_json
 
 _PLAN_ID = re.compile(r"^p[0-9a-f]{24}$")
 _WEB = {"web_search", "search_web", "fetch_page"}
@@ -34,12 +33,12 @@ class PlanCoordinator:
         return self.root / f"{plan_id}.json"
 
     def get(self, plan_id):
-        data = read_json(self._path(plan_id), None)
+        data = self.engine.store.read_record(self._path(plan_id), None)
         return data if isinstance(data, dict) and data.get("id") == plan_id else None
 
     def all(self):
         docs = []
-        for path in self.root.glob("p*.json"):
+        for path in self.engine.store.record_paths(self.root, "p*.json"):
             if not _PLAN_ID.fullmatch(path.stem):
                 continue
             plan = self.get(path.stem)
@@ -81,7 +80,7 @@ class PlanCoordinator:
                 "finished": 0, "deliver": deliver if deliver in ("voice", "panel", "silent") else "voice",
                 "steps": validated, "error": ""}
         with self.engine._lock:
-            write_json(self._path(plan_id), plan)
+            self.engine.store.write_record(self._path(plan_id), plan)
             self._active.add(plan_id)
             self.engine._wake.set()
         return plan
@@ -94,7 +93,7 @@ class PlanCoordinator:
             # Persist the request before signalling workers. A restart must
             # continue cancelling rather than starting the next step.
             plan["status"] = "cancelling"
-            write_json(self._path(plan_id), plan)
+            self.engine.store.write_record(self._path(plan_id), plan)
             self._active.add(plan_id)
             self._stop_one(plan)
             self.engine._wake.set()
@@ -113,7 +112,7 @@ class PlanCoordinator:
             failed = plan["status"] == "failing"
             plan["status"] = "failed" if failed else "cancelled"
             plan["finished"] = self.engine._clock()
-            write_json(self._path(plan["id"]), plan)
+            self.engine.store.write_record(self._path(plan["id"]), plan)
             self._active.discard(plan["id"])
             if failed:
                 try:
@@ -224,7 +223,7 @@ class PlanCoordinator:
                 break
             # TaskStore's in-memory index may not include a task another process
             # wrote. Never overwrite an existing file whose ownership is unknown.
-            if self.engine.store._path(step["task_id"]).exists():
+            if self.engine.store.record_exists(self.engine.store._path(step["task_id"])):
                 plan.update(status="failed", error="step task file is not available in this process",
                             finished=self.engine._clock())
                 changed = True
@@ -259,10 +258,10 @@ class PlanCoordinator:
                 # Persist the stop request before touching any active child.
                 # Recovery will continue cancelling if the process exits here.
                 plan["status"] = "failing"
-                write_json(self._path(plan["id"]), plan)
+                self.engine.store.write_record(self._path(plan["id"]), plan)
                 self._stop_one(plan)
                 return
-            write_json(self._path(plan["id"]), plan)
+            self.engine.store.write_record(self._path(plan["id"]), plan)
             if plan["status"] == "finished_unverified":
                 self._active.discard(plan["id"])
                 try:

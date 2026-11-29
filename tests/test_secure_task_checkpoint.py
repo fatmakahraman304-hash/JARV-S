@@ -360,3 +360,119 @@ class ModelEvaluationTests(unittest.TestCase):
         self.assertEqual((sample["input_tokens"], sample["output_tokens"]), (20, 9))
         self.assertIsNone(sample["cost_usd"])
         self.assertEqual([row["status"] for row in rows], ["passed", "unavailable", "failed"])
+
+
+class LiveEncryptedRecordTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name) / "isolated"
+        self.engines = []
+
+    def engine(self):
+        engine = TaskEngine(self.root, self.root.parent / "reports", [], autostart=False,
+                            encrypted_records=True, tick=0.01, log=lambda *_: None,
+                            ask_fn=lambda *_: {"text": "PRIVATE MODEL RESULT", "calls": []},
+                            context_fn=lambda: {"assistant_name": "FRIDAY", "user_name": "", "language": "tr"})
+        self.engines.append(engine)
+        self.addCleanup(engine.close)
+        engine._agents = {"general": AgentProfile("general", tools=["notes"], minutes=1)}
+        return engine
+
+    def test_real_engine_plan_graph_and_turns_persist_as_ciphertext(self):
+        from core.tasks.store import TaskStore
+        engine = self.engine()
+        standalone = engine.start("PRIVATE STANDALONE", deliver="silent")
+        plan = engine.plans.create("PRIVATE PLAN", [{"task": "PRIVATE STEP"}], deliver="silent")
+        graph = engine.cognitive.create("PRIVATE GRAPH", [{"id": "a", "task": "PRIVATE NODE"}], deliver="silent")
+        engine.store.save_turns(standalone["id"], [{"role": "user", "text": "PRIVATE TURN"}])
+        engine.start_scheduler()
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if (engine.get(standalone["id"])["status"] == "done"
+                    and engine.plans.get(plan["id"])["status"] == "finished_unverified"
+                    and engine.cognitive.get(graph["id"])["status"] == "finished_unverified"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(engine.get(standalone["id"])["status"], "done")
+        self.assertEqual(engine.plans.get(plan["id"])["status"], "finished_unverified")
+        self.assertEqual(engine.cognitive.get(graph["id"])["status"], "finished_unverified")
+        engine.close()
+        db = self.root / "_live_records" / "neural_sync.sqlite3"
+        for secret in (b"PRIVATE STANDALONE", b"PRIVATE PLAN", b"PRIVATE STEP",
+                       b"PRIVATE GRAPH", b"PRIVATE NODE", b"PRIVATE TURN", b"PRIVATE MODEL RESULT"):
+            self.assertNotIn(secret, db.read_bytes())
+        self.assertFalse(list(self.root.glob("*.json")))
+        self.assertFalse(list((self.root / "plans").glob("*.json")))
+        self.assertFalse(list((self.root / "cognitive").glob("*.json")))
+        with self.assertRaisesRegex(RuntimeError, "explicit encrypted mode"):
+            TaskStore(self.root)
+        recovered = self.engine()
+        self.assertEqual(recovered.get(standalone["id"])["result"], "PRIVATE MODEL RESULT")
+        self.assertEqual(recovered.store.load_turns(standalone["id"])[0]["text"], "PRIVATE TURN")
+        self.assertEqual(recovered.plans.get(plan["id"])["status"], "finished_unverified")
+        self.assertEqual(recovered.cognitive.get(graph["id"])["status"], "finished_unverified")
+        self.assertEqual(len(recovered.store.all()), 3)
+        with self.assertRaisesRegex(ValueError, "not supported"):
+            checkpoint.checkpoint(recovered)
+
+    def test_encrypted_interruption_keeps_old_record_and_no_duplicate_graph_child(self):
+        engine = self.engine()
+        doc = engine.cognitive.create("PRIVATE GOAL", [{"id": "a", "task": "PRIVATE TASK"}], deliver="silent")
+        real_write = engine.store.write_record
+        def fail_graph(path, data):
+            if path.parent == engine.cognitive.root:
+                raise OSError("simulated interruption")
+            return real_write(path, data)
+        with patch.object(engine.store, "write_record", side_effect=fail_graph):
+            with self.assertRaises(OSError):
+                engine.cognitive.advance()
+        child = doc["nodes"][0]["task_id"]
+        self.assertIsNotNone(engine.get(child))
+        with patch.object(engine.store._records, "write", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                engine.store.update(child, title="NOT COMMITTED")
+        self.assertNotEqual(engine.get(child)["title"], "NOT COMMITTED")
+        engine.close()
+        resumed = self.engine()
+        resumed.cognitive.advance()
+        self.assertEqual(len(resumed.store.all()), 1)
+        self.assertEqual(resumed.cognitive.get(doc["id"])["nodes"][0]["task_id"], child)
+        self.assertNotEqual(resumed.get(child)["title"], "NOT COMMITTED")
+
+    def test_tampered_ciphertext_fails_before_any_scheduler_recovery(self):
+        import sqlite3
+        from contextlib import closing
+        engine = self.engine()
+        task = engine.start("PRIVATE TASK", deliver="silent")
+        engine.close()
+        db = self.root / "_live_records" / "neural_sync.sqlite3"
+        with closing(sqlite3.connect(db)) as connection, connection:
+            connection.execute("UPDATE live_records SET data=? WHERE name=?",
+                               (b"tampered", task["id"] + ".json"))
+        with self.assertRaises(JournalError):
+            self.engine()
+        with closing(sqlite3.connect(db)) as connection:
+            self.assertEqual(connection.execute("SELECT data FROM live_records").fetchone()[0], b"tampered")
+
+    def test_missing_key_legacy_records_and_second_owner_are_not_overwritten(self):
+        from core.tasks.store import TaskStore
+        engine = self.engine()
+        engine.start("PRIVATE TASK", deliver="silent")
+        with self.assertRaises(JournalError):
+            self.engine()
+        engine.close()
+        key = self.root / "_live_records" / "neural_sync.key"
+        key.unlink()
+        with self.assertRaises(JournalError):
+            self.engine()
+        self.assertFalse(key.exists())
+        legacy = self.root.parent / "legacy"
+        old = TaskStore(legacy)
+        old.create({"id": "t1234567890", "status": "queued", "task": "LEGACY"})
+        path = old._path("t1234567890")
+        before = path.read_bytes()
+        with self.assertRaises(JournalError):
+            TaskStore(legacy, encrypted_records=True)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertFalse((legacy / "_live_records").exists())

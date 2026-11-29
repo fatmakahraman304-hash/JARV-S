@@ -73,7 +73,12 @@ class CentralPlanTests(unittest.TestCase):
 
     def test_restart_between_child_creation_and_plan_write_does_not_duplicate(self):
         plan = self.make()
-        with patch("core.tasks.plans.write_json", side_effect=OSError("power loss")):
+        write = self.engine.store.write_record
+        def interrupt(path, value):
+            if path.parent == self.engine.plans.root:
+                raise OSError("power loss")
+            return write(path, value)
+        with patch.object(self.engine.store, "write_record", side_effect=interrupt):
             with self.assertRaises(OSError):
                 self.engine.plans.advance()
         first = plan["steps"][0]["task_id"]
