@@ -35,13 +35,22 @@ def windows_power(parameters: dict, player=None) -> str:
             history = executive.operation_history()
             return ("\n".join(f"operation_id={x['id']} status={x['status']}" for x in history)
                     if history else "No Windows power operations recorded.")
-        if action in ("set", "pointer_speed"):
+        if action in ("set", "pointer_speed", "keyboard_speed", "keyboard_delay"):
             if player is None:
                 return outcome.failed("windows_power", "The local desktop interface is unavailable")
             mode = str(args.get("mode") or "").strip().lower()
-            record = executive.set_plan(mode) if action == "set" else executive.set_pointer_speed(args.get("speed"))
-            label = "Windows güç planı" if action == "set" else "Windows işaretçi hızı"
-            facts = {"mode": mode} if action == "set" else {"speed": args["speed"]}
+            if action == "set":
+                record = executive.set_plan(mode)
+                label, facts = "Windows güç planı", {"mode": mode}
+            elif action == "pointer_speed":
+                record = executive.set_pointer_speed(args.get("speed"))
+                label, facts = "Windows işaretçi hızı", {"speed": args["speed"]}
+            elif action == "keyboard_speed":
+                record = executive.set_keyboard_speed(args.get("speed"))
+                label, facts = "Windows klavye tekrar hızı", {"speed": args["speed"]}
+            else:
+                record = executive.set_keyboard_delay(args.get("delay"))
+                label, facts = "Windows klavye tekrar gecikmesi", {"delay": args["delay"]}
             if record["status"] == "unchanged":
                 return outcome.done("windows_power", **facts, changed=False, verified=True)
             ident = record["operation_id"]
@@ -86,14 +95,15 @@ TOOL = {
     "name": "windows_power",
     "description": ("Windows only. Inspect the power plan locally or select an existing built-in "
                     "balanced, power_saver or high_performance plan. The setting is checked before and "
-                    "after; it is reversible. pointer_speed sets mouse pointer speed (1–20) for this Windows session. Do not claim success unless verified. history lists operation "
+                    "after; it is reversible. pointer_speed sets mouse pointer speed (1–20) for this Windows session. keyboard_speed sets keyboard repeat rate (0–31); keyboard_delay sets repeat delay (0–3, larger means longer). Both are session settings. Do not claim success unless verified. history lists operation "
                     "ids; undo needs the operation_id; review requires the user's physical confirmation "
                     "for an unresolved operation. Never invent availability or change another setting."),
     "brief": "Inspect or reversibly switch an existing Windows power scheme with verification.",
     "tier": "core",
     "parameters": {"type": "OBJECT", "properties": {
-        "action": {"type": "STRING", "enum": ["status", "set", "pointer_speed", "undo", "history", "review"]},
-        "speed": {"type": "INTEGER", "description": "Mouse pointer speed 1 through 20"},
+        "action": {"type": "STRING", "enum": ["status", "set", "pointer_speed", "keyboard_speed", "keyboard_delay", "undo", "history", "review"]},
+        "speed": {"type": "INTEGER", "description": "Mouse pointer speed 1–20 or keyboard repeat speed 0–31"},
+        "delay": {"type": "INTEGER", "description": "Keyboard repeat delay 0–3; larger means longer"},
         "mode": {"type": "STRING", "enum": ["balanced", "power_saver", "high_performance"]},
         "operation_id": {"type": "STRING"}}, "required": ["action"]},
     "handler": windows_power,
