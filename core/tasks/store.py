@@ -61,17 +61,53 @@ def read_json(path: Path, default):
 
 
 class TaskStore:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, encrypted_records=False):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._tasks: dict[str, dict] = {}
-        for path in self.root.glob("*.json"):
-            if path.name.endswith(".turns.json"):
-                continue
-            data = read_json(path, None)
-            if isinstance(data, dict) and data.get("id"):
-                self._tasks[data["id"]] = data
+        self._records = None
+        self.encrypted_records = encrypted_records
+        marker = self.root / "_live_records"
+        if encrypted_records:
+            from core.tasks.encrypted_records import EncryptedRecords
+            self._records = EncryptedRecords(self.root)
+        elif marker.exists() or marker.is_symlink():
+            raise RuntimeError("Encrypted task root requires explicit encrypted mode")
+        try:
+            for path in self.record_paths(self.root, "*.json"):
+                if path.name.endswith(".turns.json"):
+                    continue
+                data = self.read_record(path, None)
+                if isinstance(data, dict) and data.get("id"):
+                    self._tasks[data["id"]] = data
+        except Exception:
+            self.close()
+            raise
+
+    def read_record(self, path, default):
+        with self._lock:
+            return self._records.read(path, default) if self._records else read_json(path, default)
+
+    def write_record(self, path, data):
+        with self._lock:
+            if self._records:
+                self._records.write(path, data)
+            else:
+                write_json(path, data)
+
+    def record_paths(self, folder, pattern):
+        with self._lock:
+            return self._records.paths(folder, pattern) if self._records else list(Path(folder).glob(pattern))
+
+    def record_exists(self, path):
+        with self._lock:
+            return self._records.exists(path) if self._records else Path(path).exists()
+
+    def close(self):
+        with self._lock:
+            if self._records:
+                self._records.close()
 
     # ── tasks ────────────────────────────────────────────────────────────────
     def _path(self, tid: str) -> Path:
@@ -83,7 +119,7 @@ class TaskStore:
     def create(self, task: dict) -> dict:
         with self._lock:
             task = json.loads(json.dumps(task))
-            write_json(self._path(task["id"]), task)
+            self.write_record(self._path(task["id"]), task)
             self._tasks[task["id"]] = task
             self._prune()
             return json.loads(json.dumps(task))
@@ -103,7 +139,7 @@ class TaskStore:
             fn(t)
             if len(t.get("events") or []) > _MAX_EVENTS:
                 t["events"] = t["events"][-_MAX_EVENTS:]
-            write_json(self._path(tid), t)
+            self.write_record(self._path(tid), t)
             self._tasks[tid] = t
             return json.loads(json.dumps(t))
 
@@ -129,16 +165,18 @@ class TaskStore:
 
     def load_turns(self, tid: str, key: str = "") -> list:
         with self._lock:
-            data = read_json(self._turns_path(tid, key), [])
+            data = self.read_record(self._turns_path(tid, key), [])
             return data if isinstance(data, list) else []
 
     def save_turns(self, tid: str, turns: list, key: str = "") -> None:
         with self._lock:
-            write_json(self._turns_path(tid, key), turns)
+            self.write_record(self._turns_path(tid, key), turns)
 
     # ── housekeeping ─────────────────────────────────────────────────────────
     def _prune(self) -> None:
         """Keep the newest finished tasks; their reports live on regardless."""
+        if self.encrypted_records:
+            return  # no automatic deletion until encrypted retention is designed
         finished = sorted((t for t in self._tasks.values()
                            if t.get("status") in ("done", "failed", "cancelled")),
                           key=lambda t: t.get("created", 0))
