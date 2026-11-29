@@ -419,6 +419,34 @@ class LiveEncryptedRecordTests(unittest.TestCase):
         engine._agents = {"general": AgentProfile("general", tools=["notes"], minutes=1)}
         return engine
 
+    def test_atomic_import_rolls_back_and_refuses_overwrite(self):
+        from core.tasks.encrypted_records import EncryptedRecords
+        records = EncryptedRecords(self.root)
+        self.addCleanup(records.close)
+        a = self.root / "t123.json"
+        b = self.root / "t456.json"
+        value = {"id": "t123", "status": "done", "title": "PRIVATE IMPORT"}
+        for batch in ([(a, value), (b, value)], [(a, value), (a, value)]):
+            with self.assertRaises((ValueError, JournalError)):
+                records.import_empty(batch)
+            self.assertFalse(records.exists(a))
+            self.assertFalse(records.exists(b))
+        def interrupted():
+            yield a, value
+            raise OSError("interrupted source")
+        with self.assertRaises(OSError):
+            records.import_empty(interrupted())
+        self.assertFalse(records.exists(a))
+        self.assertEqual(records.import_empty([(a, value), (b, {"id": "t456"})]), 2)
+        with self.assertRaises(JournalError):
+            records.import_empty([(a, {"id": "t123"})])
+        records.close()
+        reopened = EncryptedRecords(self.root)
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.read(a, None), value)
+        self.assertEqual(reopened.read(b, None), {"id": "t456"})
+        self.assertNotIn(b"PRIVATE IMPORT", (self.root / "_live_records" / "neural_sync.sqlite3").read_bytes())
+
     def test_real_engine_plan_graph_and_turns_persist_as_ciphertext(self):
         from core.tasks.store import TaskStore
         engine = self.engine()
