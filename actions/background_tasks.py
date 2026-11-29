@@ -71,7 +71,8 @@ def background_tasks(parameters: dict, player=None) -> str:
                 info = secure_checkpoint.checkpoint(eng, include_artifacts=include)
                 return outcome.done("task_checkpoint", files=info["files"], bytes=info["bytes"],
                                     artifacts_included=info["artifacts_included"],
-                                    note="encrypted local copy created; live task files remain plaintext; external reports excluded")
+                                    encrypted_live_records=info["encrypted_live_records"],
+                                    note="encrypted local copy created; live records unchanged; external reports excluded")
             if action == "task_checkpoint_history":
                 return outcome.done("task_checkpoint_history", versions=secure_checkpoint.history(eng), note="history contains previous encrypted snapshots")
             version = a.get("checkpoint_version")
@@ -81,6 +82,7 @@ def background_tasks(parameters: dict, player=None) -> str:
                 info = secure_checkpoint.verify(eng, version)
                 return outcome.done("task_checkpoint_verify", files=info["files"], bytes=info["bytes"],
                                     artifacts_included=info["artifacts_included"],
+                                    encrypted_live_records=info["encrypted_live_records"],
                                     note="integrity checked; external reports excluded")
             if player is None:
                 return outcome.failed("task_checkpoint_recover", "the local desktop interface is unavailable")
