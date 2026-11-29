@@ -442,16 +442,17 @@ class LiveEncryptedRecordTests(unittest.TestCase):
 
     def test_tampered_ciphertext_fails_before_any_scheduler_recovery(self):
         import sqlite3
+        from contextlib import closing
         engine = self.engine()
         task = engine.start("PRIVATE TASK", deliver="silent")
         engine.close()
         db = self.root / "_live_records" / "neural_sync.sqlite3"
-        with sqlite3.connect(db) as connection:
+        with closing(sqlite3.connect(db)) as connection, connection:
             connection.execute("UPDATE live_records SET data=? WHERE name=?",
                                (b"tampered", task["id"] + ".json"))
         with self.assertRaises(JournalError):
             self.engine()
-        with sqlite3.connect(db) as connection:
+        with closing(sqlite3.connect(db)) as connection:
             self.assertEqual(connection.execute("SELECT data FROM live_records").fetchone()[0], b"tampered")
 
     def test_missing_key_legacy_records_and_second_owner_are_not_overwritten(self):
