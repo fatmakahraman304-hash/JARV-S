@@ -436,3 +436,11 @@ Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve so
 - Kurtarma onayı, doğrulanan snapshot içeriğine bağlanır: onay beklerken en son yedek değişirse kurtarma durur. Dosyalar ayrı yerel klasöre okunabilir biçimde çıkarılır; otomatik açılmaz veya çalıştırılmaz.
 - Canlı arka plan görevleri ve grafikler henüz şifreli depoya geçirilmemiştir. Eski sürüme geri dönüş ve canlı veri göçü doğrulanmadan mevcut dosyalar kaldırılmaz.
 - İkili dosyaların birebir kurtarılması, eski kapsam, değişmiş yedek reddi, bağlantı reddi ve masaüstü şartı için testler eklendi. CI sonuçları ilgili PR üzerinden doğrulanmalıdır. Fiziksel cihaz ve GÜNCELLE kabulü yapılmadı.
+
+
+## ASCENSION — Canlı şifreli kayıt motoru (izole kabul aşaması)
+
+- TaskEngine açıkça encrypted_records=True ile başlatıldığında yeni/ayrı görev kökünde görev, model turu, sıralı plan ve bilişsel grafik JSON içerikleri AES-256-GCM ile SQLite işlemlerinde saklanır. Mevcut görev/plan/grafik yürütme kodu aynı kayıt arayüzünü kullanır; Windows DPAPI ve POSIX anahtar koruması mevcut NeuralJournal altyapısından gelir.
+- Kayıt adı şifreleme doğrulamasına bağlanır. Kayıp anahtar, bozuk kayıt, eksik tablo, eski düz metin kayıtları veya ikinci süreç erişimi hata verir; otomatik sıfırlama veya göç yapılmaz. Kimlikler SQLite meta verisinde okunabilir. Çalışma dosyaları, raporlar ve uygulama günlükleri şifrelenmez.
+- Varsayılan masaüstü, bulut ve GÜNCELLE davranışı değişmez. Eski kayıtlar korunur. Eski sürümlere dönüş protokolü, yedek aktarımı ve göç doğrulanana kadar gerçek kullanıcı deposunda bu mod etkinleştirilmez. İzole şifreli modda eksik yedek oluşturma reddedilir; otomatik görev budama devre dışıdır.
+- Kabul testleri gerçek TaskEngine, plan ve bilişsel koordinatörler ile yeniden açma, şifreli kayıt doğrulaması, bozulma/kayıp anahtar ve eski kayıtların korunmasını kapsar. Canlı sağlayıcı ve fiziksel cihaz testi değildir. 29 bölüm henüz tamamlanmamıştır.
