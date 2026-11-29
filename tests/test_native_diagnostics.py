@@ -143,12 +143,27 @@ class NativeDiagnosticsTests(unittest.TestCase):
         self.assertIn("MiB", player.show_content.call_args.args[1])
         self.assertNotIn("MiB", result)
 
+    def test_disk_interval_uses_deltas_and_reports_missing_or_reset_counters(self):
+        from types import SimpleNamespace
+        def sample(count, size, duration):
+            return SimpleNamespace(read_count=count, read_bytes=size, read_time=duration,
+                                   write_count=0, write_bytes=0, write_time=0)
+        before = sample(10, 100, 50)
+        after = sample(14, 100 + 2 * 1024**2, 70)
+        result = native.disk_interval(before, after, 2)
+        self.assertEqual(result["read"], {"iops": 2, "mib_s": 1, "ms_per_io": 5})
+        self.assertIsNone(result["write"]["ms_per_io"])
+        self.assertIsNone(native.disk_interval(after, before, 2))
+        self.assertIsNone(native.disk_interval(None, after, 2))
+        self.assertIsNone(native.disk_interval(before, after, 0))
+
     def test_slowdown_samples_real_host_without_model_disclosure(self):
         player = Mock()
         result = action.native_diagnostics({"view": "slowdown"}, player)
         report = player.show_content.call_args.args[1]
         self.assertIn("CPU", report)
         self.assertIn("Kullanılabilir", report)
+        self.assertIn("Disk G/Ç", report)
         self.assertNotIn("MiB", result)
         self.assertIn("status=done", result)
 
