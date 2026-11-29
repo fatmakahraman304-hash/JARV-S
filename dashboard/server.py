@@ -1340,6 +1340,30 @@ class DashboardServer:
                 return JSONResponse({"error": "Task engine unavailable"}, status_code=503)
             return JSONResponse({"tasks": engine.store.recent_statuses()}, headers={"Cache-Control": "no-store"})
 
+        @app.post("/api/task-status/{task_id}/cancel")
+        async def cancel_pending_task(req: Request, task_id: str):
+            headers = {"Cache-Control": "no-store"}
+            if (req.url.scheme != "https"
+                    or not req.headers.get("authorization", "").startswith("Bearer ")
+                    or not _auth(req)):
+                return JSONResponse({"error": "Secure controller session required"},
+                                    status_code=403, headers=headers)
+            from core.tasks import desktop
+            engine = desktop.engine()
+            if engine is None:
+                return JSONResponse({"error": "Task engine unavailable"},
+                                    status_code=503, headers=headers)
+            try:
+                cancelled = engine.cancel_pending_from_controller(task_id)
+            except Exception:
+                # A write may have succeeded before a later notification failed.
+                return JSONResponse({"error": "Outcome unavailable; refresh task status"},
+                                    status_code=503, headers=headers)
+            if not cancelled:
+                return JSONResponse({"error": "Task is not eligible for remote cancellation"},
+                                    status_code=409, headers=headers)
+            return JSONResponse({"id": task_id, "status": "cancelled"}, headers=headers)
+
         @app.get("/api/devices")
         async def devices_ep(req: Request):
             screen_tok = req.headers.get("authorization", "").removeprefix("Bearer ").strip()
