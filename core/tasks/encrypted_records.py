@@ -43,6 +43,8 @@ class EncryptedRecords:
         if is_link(database) or is_link(key) or database.exists() != key.exists():
             raise JournalError("Encrypted record database or key is missing or unsafe")
         existing = database.exists()
+        if directory.exists() and not existing:
+            raise JournalError("Encrypted record files are missing; directory preserved")
         try:
             self.journal = NeuralJournal(directory, "live-task-records")
             self.db = self.journal._connection
