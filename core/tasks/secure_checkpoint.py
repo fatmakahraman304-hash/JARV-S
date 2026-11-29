@@ -291,6 +291,8 @@ class TaskCheckpoint:
 
 
 def checkpoint(engine, include_artifacts=False):
+    if getattr(engine.store, "encrypted_records", False):
+        raise ValueError("Encrypted live record export is not supported yet; no incomplete snapshot was created")
     if type(include_artifacts) is not bool:
         raise ValueError("include_artifacts must be boolean")
     # Freeze scheduling and record changes; never capture worker files while a
