@@ -428,3 +428,11 @@ Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve so
 - Başarılı görev-model yanıtı rota, başarılı rota süresi, önceki başarısız rota sayısı ve Gemini tarafından bildirilen model/token bilgilerini (varsa) taşır. Sağlayıcı rota adı gerçek model sürümü değildir; maliyet hesaplanmaz.
 - `python -m tools.evaluate_task_brain --live --tier smart --task-tools` iki sentetik Türkçe araç seçimi/argüman testini gerçek arka plan model yoluna gönderir. Hiçbir araç çalıştırılmaz. FAST de seçilebilir. Anahtar yoksa unavailable, gecikme ve maliyet boş kalır. Taklit kabul testleri eklendi; CI sonucu PR üzerinden izlenmelidir.
 - Yeni sağlayıcı paylaşım izni veya API anahtarı eklenmedi. Gerçek model kalitesi, otomatik tüm katmanların yönlendirilmesi, canlı şifreli görev göçü ve fiziksel kabul hâlâ açıktır.
+
+## ASCENSION — Görev dosyalarının isteğe bağlı şifreli yedeği
+
+- Kullanıcı açıkça istediğinde masaüstündeki task_checkpoint aracı include_artifacts=true ile mevcut görevlerin inputs/ ve files/ klasörlerindeki normal dosyaları sürümlü şifreli kopyaya dahil edebilir. Varsayılan eski kapsam korunur; harici raporlar, rastgele bilgisayar klasörleri ve bilinmeyen görevler dahil değildir.
+- Eski ve yeni yedekler aynı sürüm biçiminde okunur. Dosya/snapshot boyutu, bağlantı reddi, görev kökü sınırı, SHA-256 doğrulaması ve şifreli disk bütçesi uygulanır. Harici süreçlerle yarışlara karşı tam dosya sistemi izolasyonu sağlanmaz.
+- Kurtarma onayı, doğrulanan snapshot içeriğine bağlanır: onay beklerken en son yedek değişirse kurtarma durur. Dosyalar ayrı yerel klasöre okunabilir biçimde çıkarılır; otomatik açılmaz veya çalıştırılmaz.
+- Canlı arka plan görevleri ve grafikler henüz şifreli depoya geçirilmemiştir. Eski sürüme geri dönüş ve canlı veri göçü doğrulanmadan mevcut dosyalar kaldırılmaz.
+- İkili dosyaların birebir kurtarılması, eski kapsam, değişmiş yedek reddi, bağlantı reddi ve masaüstü şartı için testler eklendi. CI sonuçları ilgili PR üzerinden doğrulanmalıdır. Fiziksel cihaz ve GÜNCELLE kabulü yapılmadı.

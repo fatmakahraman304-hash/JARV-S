@@ -63,9 +63,15 @@ def background_tasks(parameters: dict, player=None) -> str:
                     archive.set_limit(a.get("limit_mib"))
                 return outcome.done(action, limit_mib=a["limit_mib"], note="applies to encrypted snapshot payloads; all versions retained")
             if action == "task_checkpoint":
-                info = secure_checkpoint.checkpoint(eng)
+                include = a.get("include_artifacts", False)
+                if type(include) is not bool:
+                    raise ValueError("include_artifacts must be boolean")
+                if include and not callable(getattr(player, "show_content", None)):
+                    return outcome.failed(action, "local desktop required for workspace file backup")
+                info = secure_checkpoint.checkpoint(eng, include_artifacts=include)
                 return outcome.done("task_checkpoint", files=info["files"], bytes=info["bytes"],
-                                    note="encrypted copy created; live task files remain plaintext")
+                                    artifacts_included=info["artifacts_included"],
+                                    note="encrypted local copy created; live task files remain plaintext; external reports excluded")
             if action == "task_checkpoint_history":
                 return outcome.done("task_checkpoint_history", versions=secure_checkpoint.history(eng), note="history contains previous encrypted snapshots")
             version = a.get("checkpoint_version")
@@ -74,13 +80,15 @@ def background_tasks(parameters: dict, player=None) -> str:
             if action == "task_checkpoint_verify":
                 info = secure_checkpoint.verify(eng, version)
                 return outcome.done("task_checkpoint_verify", files=info["files"], bytes=info["bytes"],
-                                    note="integrity checked; attachments and output files are not included")
+                                    artifacts_included=info["artifacts_included"],
+                                    note="integrity checked; external reports excluded")
             if player is None:
                 return outcome.failed("task_checkpoint_recover", "the local desktop interface is unavailable")
-            secure_checkpoint.verify(eng, version)
+            selected = secure_checkpoint.verify(eng, version)
             from core import confirm
             def recover():
-                path = secure_checkpoint.recover_to_isolated_folder(eng, version)
+                path = secure_checkpoint.recover_to_isolated_folder(
+                    eng, version, expected_fingerprint=selected["fingerprint"])
                 shown = False
                 try:
                     player.show_content("GÖREV KURTARMA KOPYASI", str(path))
@@ -91,7 +99,10 @@ def background_tasks(parameters: dict, player=None) -> str:
                                     note="isolated plaintext recovery copy; no tasks were started")
             return confirm.request("task_checkpoint_recover", "Görev kurtarma kopyası oluştur",
                 f"Kişisel ajanda dahil olabilecek şifreli yedek sürümü {version if version is not None else 'son'} yerel bir klasöre okunabilir dosyalar olarak çıkarılacak. "
-                "Canlı görevler değiştirilmez veya çalıştırılmaz. Ekler ve üretilen dosyalar dahil değildir.", recover)
+                "Canlı görevler değiştirilmez veya çalıştırılmaz. "
+                + ("Görev klasörlerindeki ekler ve çıktılar da çıkarılacak; otomatik açılmayacak."
+                   if selected["artifacts_included"] else "Ekler ve üretilen dosyalar dahil değildir.")
+                + " Harici raporlar dahil değildir.", recover)
         except ValueError as e:
             return outcome.failed("task_checkpoint", str(e) if isinstance(e, secure_checkpoint.SnapshotLimitError) else type(e).__name__)
         except Exception as e:
@@ -331,8 +342,9 @@ TOOL = {
         "agenda_day displays personal tasks and next scheduled routines locally. agenda_add saves a personal task; "
         "agenda_week_review asks for desktop consent to send weekly counts for a specialist review. agenda_week displays progress for the week containing day. agenda_reschedule updates the specified task only when requested; agenda_complete marks it done by task_id. "
         "Do not treat generated reports as independently verified. task_checkpoint makes an encrypted "
-        "local copy of task records and research notes, not live encrypted storage; it excludes attachments, "
-        "generated files and external reports. task_checkpoint_history lists previous versions; checkpoint_version selects one for verify or recover. task_checkpoint_verify checks its integrity. "
+        "local copy of task records and research notes, not live encrypted storage. Only when explicitly requested, "
+        "include_artifacts=true includes files inside known task input/output directories, from the local desktop; "
+        "external reports are always excluded. task_checkpoint_history lists previous versions; checkpoint_version selects one for verify or recover. task_checkpoint_verify checks its integrity. "
         "task_checkpoint_recover asks the user before exporting plaintext into an isolated folder; "
         "it never restarts tasks or overwrites the active store. "
         "The existing restricted background tools apply; no computer control, "
@@ -354,6 +366,7 @@ TOOL = {
             "duration": {"type": "INTEGER", "description": "Personal task duration in minutes"},
             "day": {"type": "STRING", "description": "Local YYYY-MM-DD for personal agenda, defaults to today"},
             "limit_mib": {"type": "INTEGER", "description": "For task_checkpoint_limit, maximum total encrypted snapshot payload size in MiB, from 1 to 65536. No history is removed."},
+            "include_artifacts": {"type": "BOOLEAN", "description": "For task_checkpoint only: include task workspace inputs and outputs when explicitly requested; default false"},
             "checkpoint_version": {"type": "INTEGER", "description": "historical checkpoint ID from task_checkpoint_history; omit for latest"},
             "task": {"type": "STRING", "description": "for start: the whole task, self-contained"},
             "agent": {"type": "STRING", "description": "for start: researcher | general | system_diagnostics"},
