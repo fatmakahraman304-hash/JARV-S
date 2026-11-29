@@ -278,7 +278,7 @@ Başlıklar kullanıcının özgün ana talebindeki sırayı izler. **Kısmi** y
 | 10 | FRIDAY EVERYWHERE — BÜTÜN CİHAZLAR TEK SİSTEM | Kısmi: HTTPS telefon panelinde görev kimliği/durumu ve #253–#254 eşitleme güvenilirliği; bulut paketindeki görev motoru dosyaları düzeltildi, gerçek sunucu ve uçtan uca şifreli cihaz ağı eksik. |
 | 11 | FRIDAY SMART HOME | Henüz uçtan uca doğrulanmadı; varsayılan oda sınırı korunmalı. |
 | 12 | FRIDAY VOICE — DOĞAL CANLI KONUŞMA | Henüz fiziksel cihazda ve uçtan uca doğrulanmadı; mevcut kadın sesi korunmalı. |
-| 13 | PERSONAL MEMORY — GERÇEK KİŞİSEL HAFIZA | Kısmi: #254 eşitleme günlüğü ve kişisel ajanda dahil sürümlü görev yedeği; canlı birleşik şifreli görev/hafıza geçişi eksik. |
+| 13 | PERSONAL MEMORY — GERÇEK KİŞİSEL HAFIZA | Kısmi: #273 izole canlı şifreli kayıtlar ve #274 sürümlü yedek entegrasyonu; gerçek kullanıcı göçü, diğer hafıza alanları ve geri dönüş eksik. |
 | 14 | FRIDAY EXPERT AGENT NETWORK | Kısmi: mevcut genel ve araştırma ajanları ile sınırlı paralel görevler; tüm uzmanlıklar eksik. |
 | 15 | FRIDAY AUTONOMOUS WORK | Kısmi: kalıcı graf ve sınırlı yeniden planlama; genel yetkiler ve kesinti garantileri eksik. |
 | 16 | FRIDAY SOFTWARE ENGINEER | Henüz tam kapsamda doğrulanmadı. |
@@ -453,3 +453,12 @@ Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve so
 - Yedek biçimi önceki sürümlerle uyumludur. Kurtarma ayrı düz metin klasörüdür; otomatik içe aktarma, görev çalıştırma veya üretim veri göçü değildir. Windows DPAPI aynı kullanıcı profiline bağlıdır.
 - Denetlenen kaynaklar: AGENTS.md, 29 bölüm tablosu, core/tasks/{store,encrypted_records,secure_checkpoint}.py, actions/background_tasks.py, tests/test_secure_task_checkpoint.py. #273'ün açık yedek entegrasyonu giderilir; yeni testler ilgili PR üzerinden doğrulanmalıdır. Özgün #60 Blender PR'ına kapsam dışı olduğu için dokunulmadı.
 - Sonraki öncelik: eski depo için salt okunur geçiş ön kontrolü, doğrulanmış ve ayrı hedefe geçiş, geri dönüşte tekrar yürütmenin önlenmesi; sonra cihazlar arası görev aktarımı, Windows/OmniVision ve model bütçeleri. Canlı model ve fiziksel cihaz kabulü açık; 29 bölüm henüz tamamlanmadı.
+
+
+## ASCENSION — Eski görev deposu geçiş ön kontrolü
+
+- #274 yedi CI iş akışı başarılı olduktan sonra main dalına birleştirildi: 5a9edce7cca07dcd5f01abcc72473a2d82cf3c0e.
+- Yerel masaüstü konuşma aracına task_migration_preflight eklendi. Mevcut görev motoru yoksa başlatılmaz; varsa motor ve depo kilitleri altında eski kayıtlar ve bilinen çalışma dosyaları salt okunur incelenir. Başlıklar, yollar ve içerikler model yanıtına veya panele aktarılmaz; yalnız sayılar ve sabit hata kategorileri gösterilir.
+- Bitmemiş görev/grafik, geçersiz kayıt, eksik çocuk kayıtları, yetim konuşma/çalışma dizinleri, bellekteki görev ile diskteki görev uyuşmazlığı ve çalışan işçiler geçiş engeli olarak işaretlenir. Başarılı tarama veri göçüne izin değildir; dış süreçlerle tam izolasyon, kişisel ajanda/harici rapor göçü, anahtar kurtarma ve geri dönüş protokolü ayrı geliştirme gerektirir.
+- Ön kontrol sırasında eski dosyalar, yedekler ve görev durumları değiştirilmez. Gerçek kullanıcı deposunda göç yapılmadı. Kabul testleri eklendi; CI ilgili PR üzerinden doğrulanacak.
+- İncelenen kaynaklar: AGENTS.md, 29 bölüm tablosu, core/tasks/{engine,store,encrypted_records,secure_checkpoint,plans,cognitive}.py, actions/background_tasks.py ve tests/test_secure_task_checkpoint.py. #60 Blender çalışmasına dokunulmadı. Sonraki adım doğrulanmış ayrı hedefe çevrimdışı geçiş ve tekrar yürütmeyi engelleyen aktivasyon protokolü.
