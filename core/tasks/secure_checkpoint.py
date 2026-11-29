@@ -341,6 +341,99 @@ def checkpoint(engine, include_artifacts=False):
             "encrypted_live_records": snapshot["encrypted_live_records"]}
 
 
+def migration_preflight(engine):
+    """Read-only legacy inventory. A clean scan never authorizes migration."""
+    from core.tasks.encrypted_records import _NAME
+    from core.tasks.engine import ACTIVE
+    result = {"tasks": 0, "turns": 0, "plans": 0, "graphs": 0,
+              "workspace_files": 0, "bytes": 0, "blockers": {}}
+    blockers = result["blockers"]
+
+    def block(reason):
+        blockers[reason] = blockers.get(reason, 0) + 1
+
+    with engine._lock, engine.store._lock:
+        if engine.store.encrypted_records:
+            block("already_encrypted")
+            return result
+        marker = engine.store.root / "_live_records"
+        if marker.exists() or _is_link(marker):
+            block("mixed_store")
+            return result
+        if (any(worker.is_alive() for worker in engine._workers.values())
+                or engine.cognitive._replanning):
+            block("active_workers")
+            return result
+        try:
+            snapshot = _collect(engine, include_artifacts=True)
+        except (ValueError, OSError, JournalError):
+            block("source_validation_failed")
+            return result
+        result["bytes"] = snapshot["total_bytes"]
+        tasks, turns, coordinators = {}, [], []
+        for entry in snapshot["files"]:
+            path = PurePosixPath(entry["path"])
+            name = str(path)
+            if len(path.parts) >= 2 and _TASK.fullmatch(path.parts[0]):
+                result["workspace_files"] += 1
+                continue
+            if not _NAME.fullmatch(name):
+                block("unsupported_record_name")
+                continue
+            try:
+                value = json.loads(base64.b64decode(entry["data"], validate=True))
+                json.dumps(value, ensure_ascii=False, allow_nan=False)
+            except (ValueError, TypeError):
+                block("invalid_record_payload")
+                continue
+            if name.endswith(".turns.json"):
+                result["turns"] += 1
+                if not isinstance(value, list):
+                    block("invalid_turns")
+                turns.append(path.name.split(".", 1)[0])
+                continue
+            if not isinstance(value, dict) or value.get("id") != path.stem:
+                block("record_identity_mismatch")
+                continue
+            if len(path.parts) == 1:
+                result["tasks"] += 1
+                tasks[path.stem] = value
+                state = value.get("status")
+                if state in ACTIVE or state == "needs_review":
+                    block("unfinished_task")
+                elif state not in ("done", "failed", "cancelled"):
+                    block("unknown_task_state")
+            else:
+                key = "plans" if path.parts[0] == "plans" else "graphs"
+                result[key] += 1
+                coordinators.append((key, value))
+                if value.get("status") not in ("finished_unverified", "failed", "cancelled"):
+                    block("unfinished_or_unknown_workflow")
+        for tid in turns:
+            if tid not in tasks:
+                block("orphan_turns")
+        if tasks != {t["id"]: t for t in engine.store.all()}:
+            block("memory_disk_mismatch")
+        for key, value in coordinators:
+            nodes = value.get("steps" if key == "plans" else "nodes")
+            if not isinstance(nodes, list) or not nodes:
+                block("invalid_workflow")
+                continue
+            for node in nodes:
+                if not isinstance(node, dict):
+                    block("invalid_workflow")
+                    continue
+                tid = node.get("task_id")
+                if not isinstance(tid, str) or not _TASK.fullmatch(tid):
+                    block("invalid_child_identity")
+                elif node.get("status") != "pending" and tid not in tasks:
+                    block("missing_workflow_child")
+        for path in engine.store.root.iterdir():
+            if _TASK.fullmatch(path.name) and path.name not in tasks:
+                block("orphan_workspace")
+    return result
+
+
 def history(engine):
     with TaskCheckpoint(engine.store.root / "_encrypted_checkpoint") as archive:
         return archive.versions()
