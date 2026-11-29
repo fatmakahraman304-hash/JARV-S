@@ -97,6 +97,11 @@ class EncryptedRecords:
         blob = nonce + self.cipher.encrypt(nonce, payload, _AAD + name.encode("ascii"))
         self._decode(name, blob)
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            # Do not replace an existing record that no longer authenticates.
+            previous = self.db.execute("SELECT data FROM live_records WHERE name=?", (name,)).fetchone()
+            if previous is not None:
+                self._decode(name, previous[0])
             self.db.execute("INSERT OR REPLACE INTO live_records VALUES (?,?)", (name, blob))
 
     def exists(self, path):
