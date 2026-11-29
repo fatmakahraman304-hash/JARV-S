@@ -67,6 +67,50 @@ class WindowsExecutiveTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     win.set_pointer_speed(bad, self.path)
 
+    def test_keyboard_settings_share_journal_and_reject_invalid_values(self):
+        values = {0x000A: "15", 0x0016: "1"}
+        writes = {0x000B: 0x000A, 0x0017: 0x0016}
+        with patch.object(win, "_keyboard_read", side_effect=lambda action, maximum: values[action]), patch.object(
+                win, "_keyboard_write", side_effect=lambda action, maximum, value: values.__setitem__(writes[action], value)):
+            speed = win.set_keyboard_speed(25, self.path)
+            delay = win.set_keyboard_delay(3, self.path)
+            self.assertEqual(values, {0x000A: "25", 0x0016: "3"})
+            self.assertEqual(win.undo(delay["operation_id"], self.path)["status"], "undone")
+            self.assertEqual(win.undo(speed["operation_id"], self.path)["status"], "undone")
+            self.assertEqual(values, {0x000A: "15", 0x0016: "1"})
+            for bad in (True, -1, 32, "10"):
+                with self.assertRaises(ValueError):
+                    win.set_keyboard_speed(bad, self.path)
+            for bad in (True, -1, 4, "1"):
+                with self.assertRaises(ValueError):
+                    win.set_keyboard_delay(bad, self.path)
+
+    @unittest.skipUnless(os.name == "nt" and os.environ.get("FRIDAY_ALLOW_POWER_TEST") == "1",
+                         "isolated Windows runner required")
+    def test_real_keyboard_settings_and_journal_undo(self):
+        for read_action, write_action, maximum, setter in (
+                (0x000A, 0x000B, 31, win.set_keyboard_speed),
+                (0x0016, 0x0017, 3, win.set_keyboard_delay)):
+            previous = win._keyboard_read(read_action, maximum)
+            target = 0 if previous != "0" else 1
+            try:
+                record = setter(target, self.path)
+                self.assertEqual(win._keyboard_read(read_action, maximum), str(target))
+                win.undo(record["operation_id"], self.path)
+                self.assertEqual(win._keyboard_read(read_action, maximum), previous)
+            finally:
+                if win._keyboard_read(read_action, maximum) != previous:
+                    win._keyboard_write(write_action, maximum, previous)
+                self.assertEqual(win._keyboard_read(read_action, maximum), previous)
+
+    def test_keyboard_actions_require_desktop(self):
+        with patch.object(windows_power.platform, "system", return_value="Windows"), patch.object(
+                win, "set_keyboard_speed") as speed, patch.object(win, "set_keyboard_delay") as delay:
+            self.assertIn("status=failed", windows_power.windows_power({"action": "keyboard_speed", "speed": 12}))
+            self.assertIn("status=failed", windows_power.windows_power({"action": "keyboard_delay", "delay": 1}))
+            speed.assert_not_called()
+            delay.assert_not_called()
+
     @unittest.skipUnless(os.name == "nt" and os.environ.get("FRIDAY_ALLOW_POWER_TEST") == "1",
                          "isolated Windows runner required")
     def test_real_pointer_speed_and_journal_undo(self):

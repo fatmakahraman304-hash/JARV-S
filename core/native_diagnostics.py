@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+import time
 
 
 def process_memory():
@@ -20,10 +21,40 @@ def process_memory():
     return sorted(samples, reverse=True)[:10]
 
 
+def _disk_sample(psutil):
+    try:
+        return psutil.disk_io_counters(nowrap=False)
+    except (AttributeError, OSError, RuntimeError, NotImplementedError):
+        return None
+
+
+def disk_interval(before, after, elapsed):
+    """Observed aggregate counter deltas, not device health or request latency."""
+    if before is None or after is None or not math.isfinite(elapsed) or elapsed <= 0:
+        return None
+    result = {}
+    for name in ("read", "write"):
+        try:
+            count = getattr(after, name + "_count") - getattr(before, name + "_count")
+            size = getattr(after, name + "_bytes") - getattr(before, name + "_bytes")
+            duration = getattr(after, name + "_time") - getattr(before, name + "_time")
+        except (AttributeError, TypeError):
+            return None
+        if min(count, size, duration) < 0:
+            return None
+        result[name] = {"iops": count / elapsed, "mib_s": size / elapsed / 1024**2,
+                        "ms_per_io": duration / count if count else None}
+    return result
+
+
 def slowdown_report():
     """Two successive CPU samples and memory pressure, kept on the local HUD."""
     import psutil
+    started = time.monotonic()
+    disk_before = _disk_sample(psutil)
     cpu = [psutil.cpu_percent(interval=0.5) for _ in range(2)]
+    disk_after = _disk_sample(psutil)
+    disk = disk_interval(disk_before, disk_after, time.monotonic() - started)
     vm = psutil.virtual_memory()
     rows = [f"CPU (iki yarım saniyelik örnek): %{cpu[0]:.1f}, %{cpu[1]:.1f}",
             f"RAM: %{vm.percent:.1f} · Kullanılabilir {vm.available / 1024**3:.2f} GiB"]
@@ -37,6 +68,16 @@ def slowdown_report():
         rows.append("Bellek baskısı olası. Kullanılmayan uygulamayı kaydedip kapattıktan sonra tekrar ölçün.")
     else:
         rows.append("Örnekleme sırasında yüksek CPU veya RAM baskısı görülmedi. Yavaşlama anında tekrar ölçün.")
+    rows.append("Disk G/Ç (tüm erişilebilir disklerin toplamı):")
+    if disk is None:
+        rows.append("Disk sayaçları kullanılamadı veya örnekleme sırasında sıfırlandı.")
+    else:
+        for key, label in (("read", "Okuma"), ("write", "Yazma")):
+            value = disk[key]
+            average = ("işlem başına sayaç süresi ölçülemedi" if value["ms_per_io"] is None
+                       else f'{value["ms_per_io"]:.1f} ms/işlem (sayaç ortalaması)')
+            rows.append(f'{label}: {value["iops"]:.1f} işlem/sn · {value["mib_s"]:.2f} MiB/sn · {average}')
+        rows.append("Toplam sayaç ortalaması tek bir diskin gecikmesini veya arızasını kanıtlamaz.")
     rows.append("Anlık işlem belleği (paylaşılan sayfalar dahil olabilir):")
     rows.extend(f"{name} · {rss / 1024**2:.0f} MiB" for rss, name in process_memory()[:5])
     return "\n".join(rows)

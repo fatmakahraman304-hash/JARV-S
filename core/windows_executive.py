@@ -96,11 +96,33 @@ def _write_pointer(value):
         raise ExecutiveError("Windows could not set pointer speed")
 
 
+def _keyboard_read(action, maximum):
+    value = ctypes.c_uint()
+    if not ctypes.windll.user32.SystemParametersInfoW(action, 0, ctypes.byref(value), 0):
+        raise ExecutiveError("Windows could not read keyboard setting")
+    if not 0 <= value.value <= maximum:
+        raise ExecutiveError("Windows returned an invalid keyboard setting")
+    return str(value.value)
+
+
+def _keyboard_write(action, maximum, value):
+    if value not in {str(n) for n in range(maximum + 1)}:
+        raise ValueError("Invalid keyboard setting")
+    # SPI_SETKEYBOARDSPEED / SPI_SETKEYBOARDDELAY: uiParam carries the value.
+    # Session only: do not persist to the registry or broadcast.
+    if not ctypes.windll.user32.SystemParametersInfoW(action, int(value), None, 0):
+        raise ExecutiveError("Windows could not set keyboard setting")
+
+
 def _setting(kind):
     if kind == "power_plan":
         return active_guid, lambda guid: _run("/setactive", guid)
     if kind == "pointer_speed":
         return _pointer_speed, _write_pointer
+    if kind == "keyboard_speed":
+        return lambda: _keyboard_read(0x000A, 31), lambda value: _keyboard_write(0x000B, 31, value)
+    if kind == "keyboard_delay":
+        return lambda: _keyboard_read(0x0016, 3), lambda value: _keyboard_write(0x0017, 3, value)
     raise ExecutiveError("Unsupported Windows setting")
 
 
@@ -150,6 +172,18 @@ def set_pointer_speed(speed, directory=None):
     if type(speed) is not int or not 1 <= speed <= 20:
         raise ValueError("Pointer speed must be an integer between 1 and 20")
     return _set("pointer_speed", str(speed), directory)
+
+
+def set_keyboard_speed(speed, directory=None):
+    if type(speed) is not int or not 0 <= speed <= 31:
+        raise ValueError("Keyboard repeat speed must be an integer between 0 and 31")
+    return _set("keyboard_speed", str(speed), directory)
+
+
+def set_keyboard_delay(delay, directory=None):
+    if type(delay) is not int or not 0 <= delay <= 3:
+        raise ValueError("Keyboard repeat delay must be an integer between 0 and 3")
+    return _set("keyboard_delay", str(delay), directory)
 
 
 def undo(operation_id, directory=None):
