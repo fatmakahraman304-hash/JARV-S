@@ -193,7 +193,15 @@ def _ask_gemini(model: str, system: str, turns: list, decls) -> dict:
             text.append(part.text)
     if not text and not calls:
         raise RuntimeError(f"empty answer ({getattr(cand, 'finish_reason', 'no candidate')})")
-    return {"text": "".join(text).strip(), "calls": calls}
+    usage = getattr(resp, "usage_metadata", None)
+    def count(name):
+        value = getattr(usage, name, None)
+        return value if type(value) is int and value >= 0 else None
+    version = getattr(resp, "model_version", None)
+    return {"text": "".join(text).strip(), "calls": calls,
+            "reported_model": version if isinstance(version, str) else None,
+            "input_tokens": count("prompt_token_count"),
+            "output_tokens": count("candidates_token_count")}
 
 
 def _ask_provider(model: str, system: str, turns: list, decls) -> dict:
@@ -203,6 +211,13 @@ def _ask_provider(model: str, system: str, turns: list, decls) -> dict:
 
     pid = model[len(gemini.PROVIDER_PREFIX):]
     llm = registry.build(pid, get_provider_config(pid))
+    if decls:
+        caps = getattr(llm, "caps", {})
+        if not isinstance(caps, dict) or caps.get("tools") is not True:
+            raise RuntimeError("provider tool calling is disabled")
+        maximum = caps.get("max_tools")
+        if type(maximum) is int and len(decls) > maximum:
+            raise RuntimeError("provider tool capacity is insufficient")
     text, calls = llm.complete(to_openai(turns, system),
                                tools=schema.to_openai(decls) if decls else None, timeout=120)
     if not str(text or "").strip() and not calls:
@@ -246,25 +261,48 @@ def ask(system: str, turns: list, decls: list | None, *, tier: str = "smart",
             yield from provider
 
     errors, transient = [], False
+    gemini_key_rejected = False
     for model in candidates():
+        is_provider = model.startswith(gemini.PROVIDER_PREFIX)
+        if gemini_key_rejected and not is_provider:
+            continue
+        started = time.monotonic()
         try:
-            if model.startswith(gemini.PROVIDER_PREFIX):
-                return _ask_provider(model, system, turns, decls)
-            return _ask_gemini(model, system, turns, decls)
+            reply = (_ask_provider(model, system, turns, decls) if is_provider
+                     else _ask_gemini(model, system, turns, decls))
+            # Runtime route, not a provider-reported model identity. Never infer
+            # usage or price from the route label.
+            return dict(reply, route=model,
+                        elapsed_ms=round((time.monotonic() - started) * 1000),
+                        failed_routes=len(errors))
         except Exception as e:
             msg = str(e)
-            errors.append(f"{model}: {msg[:120]}")
-            if gemini.is_quota_error(msg):
+            # Raw provider errors can echo keys, URLs and private task text.
+            # Keep only a fixed category in logs and durable task history.
+            if gemini.is_key_error(msg):
+                category = "credential rejected"
+                if not is_provider:
+                    gemini_key_rejected = True
+            elif gemini.is_quota_error(msg):
+                category = "quota exhausted"
                 gemini._cool(model)
                 transient = True
             elif gemini.is_gone_error(msg):
+                category = "model unavailable"
                 gemini._cool(model, gemini._GONE_SECONDS)
             elif gemini.is_unavailable_error(msg):
+                category = "temporarily unavailable"
                 gemini._cool(model, gemini._UNAVAILABLE_SECONDS)
                 transient = True
             elif _is_network(msg):
+                category = "network failure"
                 transient = True
-            print(f"[Tasks] {model} failed: {msg[:160]}")
+            elif "provider tool" in msg:
+                category = "tool capability insufficient"
+            else:
+                category = "model request failed"
+            errors.append(category)
+            print(f"[Tasks] model route failed: {category}")
     if verified_models and key and not listed_models:
         transient = True
         errors.append("Gemini model availability could not be checked" if discovery_failed
