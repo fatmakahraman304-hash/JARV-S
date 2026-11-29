@@ -419,3 +419,12 @@ Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve so
 - Yerel yavaşlama incelemesi CPU/RAM örnekleriyle birlikte erişilebilen disklerin toplam G/Ç sayaç farklarından işlem/sn, MiB/sn ve işlem başına ortalama sayaç süresi hesaplar. Eksik veya sıfırlanmış sayaçlar, sıfır işlem ve ölçüm kısıtları belirtilir. Bu değerler belirli bir diskin gerçek gecikmesini veya arızasını kanıtlamaz. Ayrıntılar yerel panelde kalır.
 - Birim testleri geçersiz klavye değerlerini, ortak şifreli günlük ve geri almayı, masaüstü şartını, disk sayaç farklarını ve eksik/sıfırlanmış sayaçları kapsar. İzole Windows çalıştırıcısı için gerçek klavye ayarı değiştirme ve geri yükleme testi eklenmiştir. Sonuçlar ilgili PR'ın CI çalıştırmalarından doğrulanmalıdır. Bu oturumda yerel Git klonu ağ erişimi nedeniyle kurulamadı.
 - Canlı şifreli görev göçü, kapsamlı Windows yönetimi, OmniVision, Telegram, GPU ve olay günlüğü analizi, cihaz görev aktarımı, Multi-Brain ve diğer Omega bölümleri hâlâ açık. Kullanıcının fiziksel cihazı, gerçek model hesabı ve GÜNCELLE kurulumu test edilmedi. Bu bir ara geliştirmedir.
+
+
+## ASCENSION — Araç yeteneğine göre model yönlendirme ve görev ölçümü
+
+- Arka plan model motoru, araç kullanımı kapalı ya da bildirilen araç sayısı yetersiz olan yapılandırılmış sağlayıcıya araçlı isteği göndermez. Mevcut alternatif model sırasını korur. Bu kapasite bilgisi canlı başarı garantisi değildir.
+- Gemini anahtarı reddedildiğinde aynı anahtarı paylaşan diğer modeller bu turda denenmez; yapılandırılmış alternatif sağlayıcı denenebilir. Model hatalarının ham metni görev geçmişi ve bu motorun loguna yazılmaz, sabit hata kategorileri kullanılır.
+- Başarılı görev-model yanıtı rota, başarılı rota süresi, önceki başarısız rota sayısı ve Gemini tarafından bildirilen model/token bilgilerini (varsa) taşır. Sağlayıcı rota adı gerçek model sürümü değildir; maliyet hesaplanmaz.
+- `python -m tools.evaluate_task_brain --live --tier smart --task-tools` iki sentetik Türkçe araç seçimi/argüman testini gerçek arka plan model yoluna gönderir. Hiçbir araç çalıştırılmaz. FAST de seçilebilir. Anahtar yoksa unavailable, gecikme ve maliyet boş kalır. Taklit kabul testleri eklendi; CI sonucu PR üzerinden izlenmelidir.
+- Yeni sağlayıcı paylaşım izni veya API anahtarı eklenmedi. Gerçek model kalitesi, otomatik tüm katmanların yönlendirilmesi, canlı şifreli görev göçü ve fiziksel kabul hâlâ açıktır.
