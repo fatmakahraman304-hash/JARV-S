@@ -444,3 +444,12 @@ Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve so
 - Kayıt adı şifreleme doğrulamasına bağlanır. Kayıp anahtar, bozuk kayıt, eksik tablo, eski düz metin kayıtları veya ikinci süreç erişimi hata verir; otomatik sıfırlama veya göç yapılmaz. Kimlikler SQLite meta verisinde okunabilir. Çalışma dosyaları, raporlar ve uygulama günlükleri şifrelenmez.
 - Varsayılan masaüstü, bulut ve GÜNCELLE davranışı değişmez. Eski kayıtlar korunur. Eski sürümlere dönüş protokolü, yedek aktarımı ve göç doğrulanana kadar gerçek kullanıcı deposunda bu mod etkinleştirilmez. İzole şifreli modda eksik yedek oluşturma reddedilir; otomatik görev budama devre dışıdır.
 - Kabul testleri gerçek TaskEngine, plan ve bilişsel koordinatörler ile yeniden açma, şifreli kayıt doğrulaması, bozulma/kayıp anahtar ve eski kayıtların korunmasını kapsar. Canlı sağlayıcı ve fiziksel cihaz testi değildir. 29 bölüm henüz tamamlanmamıştır.
+
+
+## ASCENSION — Canlı şifreli kayıtların sürümlü yedeğe bağlanması
+
+- #273 yedi GitHub iş akışı geçtikten sonra main dalına birleştirildi (30d97f3a9d84449eb744b6132cb5bc397d02e0bd). İzole şifreli motorun görev, konuşma, plan ve grafik kayıtları artık mevcut #264–#272 yedek arayüzünden bellekte doğrulanıp şifreli sürümlü anlık görüntüye katılabilir. Kaynak kayıtlar veya çalışma biçimi değiştirilmez.
+- Şifreli motor kökünde beklenmedik düz metin JSON, doğrulanamayan şifreli satır veya boyut sınırı görülürse yeni yedek reddedilir. Mevcut sürümler korunur. Çalışma ekleri isteğe bağlıdır; harici raporlar hariçtir.
+- Yedek biçimi önceki sürümlerle uyumludur. Kurtarma ayrı düz metin klasörüdür; otomatik içe aktarma, görev çalıştırma veya üretim veri göçü değildir. Windows DPAPI aynı kullanıcı profiline bağlıdır.
+- Denetlenen kaynaklar: AGENTS.md, 29 bölüm tablosu, core/tasks/{store,encrypted_records,secure_checkpoint}.py, actions/background_tasks.py, tests/test_secure_task_checkpoint.py. #273'ün açık yedek entegrasyonu giderilir; yeni testler ilgili PR üzerinden doğrulanmalıdır. Özgün #60 Blender PR'ına kapsam dışı olduğu için dokunulmadı.
+- Sonraki öncelik: eski depo için salt okunur geçiş ön kontrolü, doğrulanmış ve ayrı hedefe geçiş, geri dönüşte tekrar yürütmenin önlenmesi; sonra cihazlar arası görev aktarımı, Windows/OmniVision ve model bütçeleri. Canlı model ve fiziksel cihaz kabulü açık; 29 bölüm henüz tamamlanmadı.
