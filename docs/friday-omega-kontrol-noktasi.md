@@ -402,3 +402,13 @@ Başlangıç `main`: `d5a7f7ede37418d3400c7b4f75eeec03a0b488d4`; #252–#264 kor
 - Yetkili telefon denetleyicisi, mevcut HTTPS panelinden bu bilgisayarın son 20 arka plan görevinin kimliğini ve durumunu okuyabilir. Başlıklar, sonuçlar ve dosya yolları gönderilmez. Oturum yoksa, iptal edildiyse veya düz HTTP kullanılırsa erişim reddedilir. ASGI kabulü gerçek TaskStore verisini okur. Fiziksel telefon, cihazlar arası yürütme ve Telegram botu henüz doğrulanmadı.
 
 - Temiz Windows/Linux panel kabulü, python-multipart bulunmadığında FastAPI yükleme rotasının hatayla açıldığını ortaya çıkardı. Gerçek dağıtım bağımlılığı kontrolü eklendi. Dosya yükleme paketi olmadan görev durumu çalışabilir.
+
+
+## 2026-11-29 — ASCENSION: Windows ortak yürütme ve disk gözlemi
+
+Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve sonraki WiZ değişikliği korunur.
+
+- Klavye tekrar hızı (0–31) ve tekrar gecikmesi (0–3) mevcut Windows işlem motoruna eklenir. Win32 sabit çağrıları mevcut oturumda kullanılır; Registry kalıcılığı, genel kabuk veya yükseltilmiş yetki eklenmez. İşlem öncesi ve sonrası okuma, şifreli günlük, belirsiz sonucu durdurma ve geri alma mevcut ortak yoldan yürütülür. Arka plan ajanına veya telefon paneline değiştirme yetkisi verilmez.
+- Yerel yavaşlama incelemesi CPU/RAM örnekleriyle birlikte erişilebilen disklerin toplam G/Ç sayaç farklarından işlem/sn, MiB/sn ve işlem başına ortalama sayaç süresi hesaplar. Eksik veya sıfırlanmış sayaçlar, sıfır işlem ve ölçüm kısıtları belirtilir. Bu değerler belirli bir diskin gerçek gecikmesini veya arızasını kanıtlamaz. Ayrıntılar yerel panelde kalır.
+- Birim testleri geçersiz klavye değerlerini, ortak şifreli günlük ve geri almayı, masaüstü şartını, disk sayaç farklarını ve eksik/sıfırlanmış sayaçları kapsar. İzole Windows çalıştırıcısı için gerçek klavye ayarı değiştirme ve geri yükleme testi eklenmiştir. Sonuçlar ilgili PR'ın CI çalıştırmalarından doğrulanmalıdır. Bu oturumda yerel Git klonu ağ erişimi nedeniyle kurulamadı.
+- Canlı şifreli görev göçü, kapsamlı Windows yönetimi, OmniVision, Telegram, GPU ve olay günlüğü analizi, cihaz görev aktarımı, Multi-Brain ve diğer Omega bölümleri hâlâ açık. Kullanıcının fiziksel cihazı, gerçek model hesabı ve GÜNCELLE kurulumu test edilmedi. Bu bir ara geliştirmedir.
