@@ -413,8 +413,63 @@ class LiveEncryptedRecordTests(unittest.TestCase):
         self.assertEqual(recovered.plans.get(plan["id"])["status"], "finished_unverified")
         self.assertEqual(recovered.cognitive.get(graph["id"])["status"], "finished_unverified")
         self.assertEqual(len(recovered.store.all()), 3)
-        with self.assertRaisesRegex(ValueError, "not supported"):
-            checkpoint.checkpoint(recovered)
+        info = checkpoint.checkpoint(recovered)
+        self.assertTrue(info["encrypted_live_records"])
+        self.assertTrue(checkpoint.verify(recovered)["encrypted_live_records"])
+        self.assertFalse(list(self.root.glob("*.json")))
+        with patch("core.identity.data_home", return_value=self.root.parent):
+            folder = checkpoint.recover_to_isolated_folder(recovered)
+        self.assertEqual(json.loads((folder / (standalone["id"] + ".json")).read_text(encoding="utf-8")),
+                         recovered.get(standalone["id"]))
+        self.assertEqual(json.loads((folder / "plans" / (plan["id"] + ".json")).read_text(encoding="utf-8")),
+                         recovered.plans.get(plan["id"]))
+        self.assertEqual(json.loads((folder / "cognitive" / (graph["id"] + ".json")).read_text(encoding="utf-8")),
+                         recovered.cognitive.get(graph["id"]))
+        self.assertEqual(json.loads((folder / (standalone["id"] + ".turns.json")).read_text(encoding="utf-8")),
+                         recovered.store.load_turns(standalone["id"]))
+        self.assertEqual(len(recovered.store.all()), 3)
+
+    def test_live_checkpoint_history_artifacts_and_mixed_store_rejection(self):
+        engine = self.engine()
+        task = engine.start("PRIVATE FIRST", deliver="silent")
+        tid = task["id"]
+        work = engine.store.workdir(tid) / "files"
+        work.mkdir(parents=True, exist_ok=True)
+        (work / "out.bin").write_bytes(b"PRIVATE BINARY")
+        checkpoint.checkpoint(engine)
+        engine.store.update(tid, title="PRIVATE SECOND")
+        checkpoint.checkpoint(engine, include_artifacts=True)
+        old = checkpoint.history(engine)[0]["id"]
+        info = checkpoint.verify(engine)
+        database = self.root / "_encrypted_checkpoint" / "neural_sync.sqlite3"
+        for secret in (b"PRIVATE FIRST", b"PRIVATE SECOND", b"PRIVATE BINARY"):
+            self.assertNotIn(secret, database.read_bytes())
+        with patch("core.identity.data_home", return_value=self.root.parent):
+            prior = checkpoint.recover_to_isolated_folder(engine, old)
+            latest = checkpoint.recover_to_isolated_folder(engine)
+        self.assertEqual(json.loads((prior / (tid + ".json")).read_text(encoding="utf-8"))["title"],
+                         task["title"])
+        self.assertEqual(json.loads((latest / (tid + ".json")).read_text(encoding="utf-8"))["title"],
+                         "PRIVATE SECOND")
+        self.assertEqual((latest / tid / "files" / "out.bin").read_bytes(), b"PRIVATE BINARY")
+        self.assertFalse((prior / tid / "files").exists())
+        (self.root / "unexpected.json").write_text("{}", encoding="utf-8")
+        with self.assertRaises(JournalError):
+            checkpoint.checkpoint(engine)
+        self.assertEqual(checkpoint.verify(engine), info)
+        self.assertTrue((self.root / "unexpected.json").exists())
+
+    def test_corrupt_live_record_does_not_replace_existing_snapshot(self):
+        engine = self.engine()
+        task = engine.start("PRIVATE TASK", deliver="silent")
+        checkpoint.checkpoint(engine)
+        previous = checkpoint.verify(engine)
+        with engine.store._records.db:
+            engine.store._records.db.execute("UPDATE live_records SET data=? WHERE name=?",
+                                             (b"corrupt", task["id"] + ".json"))
+        with self.assertRaises(JournalError):
+            checkpoint.checkpoint(engine)
+        self.assertEqual(checkpoint.verify(engine), previous)
 
     def test_encrypted_interruption_keeps_old_record_and_no_duplicate_graph_child(self):
         engine = self.engine()
