@@ -44,9 +44,26 @@ def background_tasks(parameters: dict, player=None) -> str:
     from core.tasks import ACTIVE
     from core.tasks import desktop
 
-    eng = desktop.ensure(player)
     a = dict(parameters or {})
     action = str(a.get("action") or "list").strip().lower()
+    if action == "task_migration_preflight":
+        if not callable(getattr(player, "show_content", None)):
+            return outcome.failed(action, "local desktop required")
+        eng = desktop.engine()
+        if eng is None:
+            return outcome.failed(action, "task engine unavailable")
+        try:
+            import json
+            from core.tasks.secure_checkpoint import migration_preflight
+            result = migration_preflight(eng)
+            player.show_content("ŞİFRELİ DEPO GEÇİŞ ÖN KONTROLÜ",
+                                json.dumps(result, ensure_ascii=False, indent=2)
+                                + "\nGeçiş yapılmadı; sonuç izin veya tam güvenlik garantisi değildir.")
+            return outcome.done(action, blockers=sum(result["blockers"].values()),
+                                note="read-only local inspection; no migration or activation performed")
+        except Exception as exc:
+            return outcome.failed(action, f"preflight unavailable: {type(exc).__name__}")
+    eng = desktop.ensure(player)
 
     if action in ("agenda_add", "agenda_complete", "agenda_reschedule", "agenda_week_review", "agenda_week", "agenda_day"):
         try:
@@ -347,6 +364,7 @@ TOOL = {
         "local copy of task records and research notes, not live encrypted storage. Only when explicitly requested, "
         "include_artifacts=true includes files inside known task input/output directories, from the local desktop; "
         "external reports are always excluded. task_checkpoint_history lists previous versions; checkpoint_version selects one for verify or recover. task_checkpoint_verify checks its integrity. "
+        "task_migration_preflight displays a read-only legacy migration inventory locally; it does not migrate, activate or authorize a migration. "
         "task_checkpoint_recover asks the user before exporting plaintext into an isolated folder; "
         "it never restarts tasks or overwrites the active store. "
         "The existing restricted background tools apply; no computer control, "
@@ -362,7 +380,7 @@ TOOL = {
         "type": "OBJECT",
         "properties": {
             "action": {"type": "STRING",
-                       "enum": ["agenda_day", "agenda_reschedule", "agenda_week_review", "agenda_week", "agenda_add", "agenda_complete", "start", "list", "status", "result", "finish", "cancel", "steer", "agents", "plan", "plan_list", "plan_status", "plan_cancel", "cognitive_auto", "cognitive_start", "cognitive_list", "cognitive_status", "cognitive_cancel", "cognitive_revise", "cognitive_review", "task_checkpoint", "task_checkpoint_limit", "task_checkpoint_history", "task_checkpoint_verify", "task_checkpoint_recover"]},
+                       "enum": ["agenda_day", "agenda_reschedule", "agenda_week_review", "agenda_week", "agenda_add", "agenda_complete", "start", "list", "status", "result", "finish", "cancel", "steer", "agents", "plan", "plan_list", "plan_status", "plan_cancel", "cognitive_auto", "cognitive_start", "cognitive_list", "cognitive_status", "cognitive_cancel", "cognitive_revise", "cognitive_review", "task_checkpoint", "task_checkpoint_limit", "task_checkpoint_history", "task_checkpoint_verify", "task_checkpoint_recover", "task_migration_preflight"]},
             "priority": {"type": "STRING", "enum": ["high", "normal", "low"]},
             "start_time": {"type": "STRING", "description": "Personal task start HH:MM; requires duration"},
             "duration": {"type": "INTEGER", "description": "Personal task duration in minutes"},

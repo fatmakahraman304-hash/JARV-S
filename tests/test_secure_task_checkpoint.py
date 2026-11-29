@@ -38,6 +38,46 @@ class SecureTaskCheckpointTests(unittest.TestCase):
         (work / "inputs" / "in.txt").write_text("EXCLUDED INPUT", encoding="utf-8")
         self.backup = self.engine.store.root / "_encrypted_checkpoint"
 
+    def test_migration_preflight_is_read_only_and_blocks_unfinished_tasks(self):
+        root = self.engine.store.root
+        before = {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        result = checkpoint.migration_preflight(self.engine)
+        self.assertEqual(result["tasks"], 1)
+        self.assertEqual(result["turns"], 1)
+        self.assertEqual(result["workspace_files"], 4)
+        self.assertEqual(result["blockers"]["unfinished_task"], 1)
+        self.assertNotIn("PRIVATE", json.dumps(result))
+        self.assertEqual({p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}, before)
+        self.assertFalse(self.backup.exists())
+        self.engine.store.update(self.tid, status="done")
+        self.assertEqual(checkpoint.migration_preflight(self.engine)["blockers"], {})
+
+    def test_migration_preflight_detects_orphans_bad_json_and_memory_mismatch(self):
+        root = self.engine.store.root
+        self.engine.store.update(self.tid, status="done")
+        (root / "tabcdef.turns.json").write_text("[]", encoding="utf-8")
+        (root / "t123456").mkdir()
+        path = self.engine.store._path(self.tid)
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["title"] = "EXTERNAL UPDATE"
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        blockers = checkpoint.migration_preflight(self.engine)["blockers"]
+        for reason in ("orphan_turns", "orphan_workspace", "memory_disk_mismatch"):
+            self.assertIn(reason, blockers)
+        (root / "broken.json").write_text("{invalid", encoding="utf-8")
+        self.assertIn("source_validation_failed", checkpoint.migration_preflight(self.engine)["blockers"])
+
+    def test_migration_preflight_requires_local_panel_and_never_starts_engine(self):
+        with patch("core.tasks.desktop.engine", return_value=self.engine), \
+             patch("core.tasks.desktop.ensure") as ensure:
+            result = background_tasks.background_tasks({"action": "task_migration_preflight"})
+            self.assertIn("status=failed", result)
+            display = Mock()
+            result = background_tasks.background_tasks({"action": "task_migration_preflight"}, display)
+            self.assertIn("status=done", result)
+            self.assertNotIn("PRIVATE", result + str(display.show_content.call_args))
+            ensure.assert_not_called()
+
     def test_personal_agenda_persists_and_completes_through_desktop_tool(self):
         display = Mock()
         def invoke(action, **args):
