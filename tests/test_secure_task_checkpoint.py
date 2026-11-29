@@ -342,7 +342,7 @@ class SecureTaskCheckpointTests(unittest.TestCase):
         self.assertNotEqual(folder.parent, self.engine.store.root)
 
     def test_untrusted_restore_paths_are_rejected(self):
-        for value in ("../outside", "/absolute", "C:/outside", "a\\..\\x", ".", ""):
+        for value in ("../outside", "/absolute", "C:/outside", "a\\..\\x", ".", "", "a//b", "a/./b", "NUL.txt", "x/COM1.log", "x/aux", "a?b"):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 checkpoint._safe_path(value)
 
