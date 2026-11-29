@@ -185,6 +185,7 @@
     <button type="button" id="m-shot">🖼️ Ekran görüntüsü al</button>
     <button type="button" id="wake">⚡ FRIDAY'ı uyandır</button>
     <button type="button" id="m-task-status">Bu bilgisayardaki görevler</button>
+    <button type="button" id="m-task-cancel">Bekleyen görevi iptal et</button>
     <button type="button" id="m-refresh">🔄 Cihazları yenile</button>
     <button type="button" id="m-update">⬆ Bilgisayarı güncelle</button>
     <div class="enc">Bağlantı: <b id="enc">…</b><br><span>__IP__:__PORT__</span></div>
@@ -603,6 +604,24 @@
           done:'Tamamlandı', failed:'Başarısız', cancelled:'İptal edildi', needs_review:'İnceleme gerekiyor'};
         sys(tasks.length ? tasks.map(t => t.id + ' · ' + labels[t.status]).join(' | ') : 'Kayıtlı görev yok.');
       } catch { toast('Görev durumu alınamadı.'); }
+    };
+    document.getElementById('m-task-cancel').onclick = async () => {
+      closeMenu();
+      if (location.protocol !== 'https:') return toast('Görevler için HTTPS bağlantısı gerekli.');
+      const id = (window.prompt('Görev listesindeki iptal edilecek bekleyen görevin kimliği:') || '').trim();
+      if (!id) return;
+      if (!/^t[0-9a-f]{10}$/.test(id)) return toast('Geçerli bir bağımsız görev kimliği girin.');
+      if (!window.confirm(id + ' görevini iptal etmek istiyor musunuz? Önceki işlemler geri alınmaz.')) return;
+      try {
+        const r = await selfFetch('/api/task-status/' + encodeURIComponent(id) + '/cancel',
+          {method:'POST', cache:'no-store', redirect:'error'});
+        if (r.status === 403) return toast('Yetkili HTTPS oturumu gerekli.');
+        if (r.status === 409) return toast('Görev iptale uygun değil; listeyi yenileyin.');
+        if (!r.ok) return toast('Sonuç belirsiz; görev listesini yenileyin.');
+        const result = await r.json();
+        if (result.id === id && result.status === 'cancelled') sys(id + ' · İptal edildi');
+        else toast('Sonuç doğrulanamadı; listeyi yenileyin.');
+      } catch { toast('Sonuç belirsiz; görev listesini yenileyin.'); }
     };
     document.getElementById('m-refresh').onclick = () => { closeMenu(); refreshDevices(); toast('Cihazlar yenilendi'); };
 
