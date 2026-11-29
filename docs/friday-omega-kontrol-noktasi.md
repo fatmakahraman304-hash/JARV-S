@@ -392,6 +392,13 @@ Başlangıç `main`: `d5a7f7ede37418d3400c7b4f75eeec03a0b488d4`; #252–#264 kor
 - Haftalık uzman değerlendirmesi ayrı bir HUD onayından sonra Cognitive Engine'de tek düğümlü sınırlı görev açar. Kullanıcı hangi iki sayının (toplam ve tamamlanan) normal görev bağlamıyla modele gönderilebileceğini ve düz metin görev geçmişine kaydedileceğini görür. Uzman yalnızca görev notu aracını kullanır. Kabul testi sahte onayın reddini, gerçek onaydan sonra grafiğin oluşturulmasını ve özel görev başlığının grafiğe girmediğini denetler; uzman model yanıtı canlı test edilmedi.
 - Kullanıcı, “Görev yedeklerime 256 MiB sınır koy” isteğiyle güncel ve geçmiş sürümlerdeki toplam şifreli veri için kalıcı bir bütçe seçebilir. Sınırı aşacak yeni yedek reddedilir. Mevcut sürümler korunur. Bu sınır SQLite sayfaları, anahtar, canlı ajanda ve ayrı düz metin kurtarma klasörlerinin disk kullanımını kapsamaz. Testte bütçeyi aşan yazıdan sonra eski yedek ve geçmiş yeniden doğrulandı.
 
+## ASCENSION — Güvenli telefondan bekleyen görev iptali
+
+- Yetkili HTTPS denetleyicisi, son 20 görev arasında yer alan, henüz başlamamış bağımsız sıradaki veya planlanmış görevi kimliğiyle iptal edebilir. İşlem telefon menüsünde açık onay ister; API geçerli Bearer oturumu gerektirir.
+- Zamanlayıcı kilidi altında görev durumu ve çalışan işçi işaretleri denetlenir. Çalışan, önceki çalıştırmadan kalan, bilişsel/plan düğümü, kota bekleyen veya sonucu belirsiz görevler bu uzak işlemden hariçtir. İptal önceki işlemleri geri almaz; kayıt diskte değişir.
+- ASGI kabul testi gerçek TaskEngine ve yeniden açılan TaskStore ile yetki, HTTP reddi, iptal edilen oturum, uygun olmayan görev, tekrar istek ve veri minimizasyonunu sınar. CI sonucu PR üzerinden doğrulanmalıdır. Fiziksel telefon ve GÜNCELLE test edilmedi.
+- Bu, cihazlar arası görev aktarımı veya şifreli canlı görev deposu değildir. Diğer Omega hedefleri açık kalır.
+
 ## GENESIS — Ortak Windows işlem doğrulaması ve sistem incelemesi
 
 - Güç planı ve Win32 oturumluk fare işaretçisi hızı (1–20), aynı şifreli işlem günlüğüyle ön durum okuma, yeniden kontrol, uygulama, bağımsız yeniden okuma ve geri alma kullanır. Aradaki kullanıcı değişikliği geri almayı engeller. Belirsiz sonuç otomatik tekrarlanmaz. Fare hızında yönetici yetkisi veya kalıcı kayıt değişikliği gerekmez. İzole Windows CI için gerçek değiştir/geri al kabulü eklendi.
