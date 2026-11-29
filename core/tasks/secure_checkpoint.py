@@ -1,8 +1,8 @@
 """Encrypted, transactional *copy* of local task records for recovery.
 
 Live task files remain unchanged and plaintext. This is deliberately not an
-automatic migration or a license to restart recovered tasks. Large attachments,
-generated files and reports outside the task directory are not included.
+automatic migration or a license to restart recovered tasks. Attachments and generated files inside known task workspaces are optional;
+external reports are not included.
 """
 from __future__ import annotations
 
@@ -34,17 +34,56 @@ def _safe_path(value):
     if not isinstance(value, str) or not value or "\\" in value or ":" in value or "\0" in value:
         raise ValueError("invalid checkpoint path")
     path = PurePosixPath(value)
-    if not path.parts or path.is_absolute() or any(part in ("", ".", "..") or part.endswith((" ", ".")) for part in path.parts):
+    reserved = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    reserved.update(prefix + digit for prefix in ("COM", "LPT") for digit in "123456789¹²³")
+    for part in value.split("/"):
+        if (part in ("", ".", "..") or part.endswith((" ", "."))
+                or any(ord(ch) < 32 or ch in '<>"|?*' for ch in part)
+                or part.split(".")[0].rstrip(" ").upper() in reserved):
+            raise ValueError("invalid checkpoint path")
+    if not path.parts or path.is_absolute():
         raise ValueError("invalid checkpoint path")
     return path
 
 
-def _candidates(engine):
+def _is_link(path):
+    return path.is_symlink() or getattr(path, "is_junction", lambda: False)()
+
+
+def _workspace_files(directory):
+    """Walk only regular files in a task workspace; never follow links."""
+    if _is_link(directory):
+        raise ValueError("a checkpoint source directory is a link")
+    if not directory.exists():
+        return
+    if not directory.is_dir():
+        raise ValueError("a checkpoint workspace is not a directory")
+
+    def fail(error):
+        raise error
+
+    for root, dirs, names in os.walk(directory, followlinks=False, onerror=fail):
+        root = Path(root)
+        if _is_link(root):
+            raise ValueError("a checkpoint source directory is a link")
+        for name in dirs:
+            if _is_link(root / name):
+                raise ValueError("a checkpoint source directory is a link")
+        for name in names:
+            path = root / name
+            if _is_link(path) or not path.is_file():
+                raise ValueError("checkpoint source is not a regular file")
+            yield path
+
+
+def _candidates(engine, include_artifacts=False):
     root = engine.store.root
+    if _is_link(root):
+        raise ValueError("task root cannot be a link")
     files = set(root.glob("*.json"))
     for name in ("plans", "cognitive"):
         directory = root / name
-        if directory.is_symlink():
+        if _is_link(directory):
             raise ValueError("a checkpoint source directory is a symbolic link")
         if directory.exists():
             files.update(directory.glob("*.json"))
@@ -53,44 +92,53 @@ def _candidates(engine):
         if not _TASK.fullmatch(ident):
             raise ValueError("invalid task identity in store")
         work = root / ident
-        if work.is_symlink():
+        if _is_link(work):
             raise ValueError("a task directory is a symbolic link")
         for name in ("notes.md", "plan.json", "sources.json", "findings.jsonl"):
             path = work / name
             if path.is_symlink() or path.exists():
                 files.add(path)
-        pages = work / "pages"
-        if pages.is_symlink():
-            raise ValueError("a research page directory is a symbolic link")
-        if pages.exists():
-            for path in pages.rglob("*"):
-                if path.is_symlink():
-                    raise ValueError("a checkpoint source is a symbolic link")
-                if path.is_file():
-                    files.add(path)
+        folders = ("pages", "inputs", "files") if include_artifacts else ("pages",)
+        for name in folders:
+            for path in _workspace_files(work / name):
+                files.add(path)
+                if len(files) > _MAX_FILES:
+                    raise ValueError("task checkpoint has too many files")
     return sorted(files, key=lambda p: str(p))
 
 
-def _collect(engine):
+def _collect(engine, include_artifacts=False):
     root = engine.store.root
     entries, total, observed = [], 0, {}
-    candidates = _candidates(engine)
+    candidates = _candidates(engine, include_artifacts)
     if len(candidates) > _MAX_FILES:
         raise ValueError("task checkpoint has too many files")
+    folded = set()
     for path in candidates:
-        if path.is_symlink() or not path.is_file():
+        if _is_link(path) or not path.is_file():
             raise ValueError("checkpoint source is not a regular file")
         rel = path.relative_to(root).as_posix()
-        _safe_path(rel)
+        parts = _safe_path(rel).parts
+        if rel.casefold() in folded:
+            raise ValueError("checkpoint paths collide on case-insensitive filesystems")
+        folded.add(rel.casefold())
+        if not path.resolve().is_relative_to(root.resolve()):
+            raise ValueError("checkpoint source escaped task root")
+        artifact = len(parts) >= 3 and parts[1] in ("inputs", "files")
         before = path.stat()
+        if artifact and before.st_nlink != 1:
+            raise ValueError("linked task artifacts cannot be backed up")
         if before.st_size > _MAX_BYTES - total:
             raise ValueError("task checkpoint exceeds size limit")
-        data = path.read_bytes()
+        with path.open("rb") as handle:
+            data = handle.read(_MAX_BYTES - total + 1)
+        if len(data) > _MAX_BYTES - total:
+            raise ValueError("task checkpoint exceeds size limit")
         after = path.stat()
         stamp = lambda s: (s.st_size, s.st_mtime_ns, s.st_ino)
         if stamp(before) != stamp(after) or len(data) != before.st_size:
             raise ValueError("task file changed while being read")
-        if path.suffix == ".json":
+        if path.suffix == ".json" and not artifact:
             try:
                 json.loads(data)
             except (ValueError, UnicodeDecodeError) as exc:
@@ -99,10 +147,13 @@ def _collect(engine):
         observed[path] = stamp(after)
         entries.append({"path": rel, "sha256": hashlib.sha256(data).hexdigest(),
                         "data": base64.b64encode(data).decode("ascii")})
-    if _candidates(engine) != candidates or any(p.is_symlink() or stamp(p.stat()) != v for p, v in observed.items()):
+    if _candidates(engine, include_artifacts) != candidates or any(_is_link(p) or stamp(p.stat()) != v for p, v in observed.items()):
         raise ValueError("task files changed while creating checkpoint")
+    scope = ("task-json-turns-research-notes; includes workspace attachments and generated files; excludes external reports"
+             if include_artifacts else
+             "task-json-turns-research-notes; excludes attachments, generated files and reports")
     return {"version": 1, "created": time.time(), "files": entries, "total_bytes": total,
-            "scope": "task-json-turns-research-notes; excludes attachments, generated files and reports"}
+            "scope": scope, "artifacts_included": include_artifacts}
 
 
 class SnapshotLimitError(ValueError):
@@ -117,8 +168,8 @@ class TaskCheckpoint:
         self._locked = True
         try:
             directory = Path(directory)
-            if directory.is_symlink():
-                raise JournalError("Checkpoint directory cannot be a symbolic link")
+            if _is_link(directory):
+                raise JournalError("Checkpoint directory cannot be a symbolic link or junction")
             database = directory / "neural_sync.sqlite3"
             had_database = database.exists()
             if (directory / "neural_sync.key").exists() and not had_database:
@@ -224,9 +275,10 @@ class TaskCheckpoint:
             total, paths = 0, set()
             for item in doc["files"]:
                 path = _safe_path(item["path"])
-                if str(path) in paths:
+                folded = str(path).casefold()
+                if folded in paths:
                     raise ValueError("duplicate checkpoint path")
-                paths.add(str(path))
+                paths.add(folded)
                 data = base64.b64decode(item["data"], validate=True)
                 total += len(data)
                 if total > _MAX_BYTES or hashlib.sha256(data).hexdigest() != item["sha256"]:
@@ -238,18 +290,21 @@ class TaskCheckpoint:
             raise JournalError("Task checkpoint could not be authenticated; it was preserved") from exc
 
 
-def checkpoint(engine):
+def checkpoint(engine, include_artifacts=False):
+    if type(include_artifacts) is not bool:
+        raise ValueError("include_artifacts must be boolean")
     # Freeze scheduling and record changes; never capture worker files while a
     # worker can still be writing. External processes are only detected by stat.
     with engine._lock:
         if any(worker.is_alive() for worker in engine._workers.values()):
             raise ValueError("A task is running; wait for it to stop before creating a checkpoint")
         with engine.store._lock:
-            snapshot = _collect(engine)
+            snapshot = _collect(engine, include_artifacts)
             with TaskCheckpoint(engine.store.root / "_encrypted_checkpoint") as archive:
                 archive.include_agenda(snapshot)
                 archive.save(snapshot)
-    return {"files": len(snapshot["files"]), "bytes": snapshot["total_bytes"]}
+    return {"files": len(snapshot["files"]), "bytes": snapshot["total_bytes"],
+            "artifacts_included": include_artifacts}
 
 
 def history(engine):
@@ -257,21 +312,30 @@ def history(engine):
         return archive.versions()
 
 
+def _fingerprint(snapshot):
+    return hashlib.sha256(json.dumps(snapshot, ensure_ascii=False, sort_keys=True,
+                                     separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def verify(engine, version=None):
     with TaskCheckpoint(engine.store.root / "_encrypted_checkpoint") as archive:
         snapshot = archive.load(version)
-    return {"files": len(snapshot["files"]), "bytes": snapshot["total_bytes"], "created": snapshot["created"]}
+    return {"files": len(snapshot["files"]), "bytes": snapshot["total_bytes"], "created": snapshot["created"],
+            "artifacts_included": snapshot.get("artifacts_included") is True,
+            "fingerprint": _fingerprint(snapshot)}
 
 
-def recover_to_isolated_folder(engine, version=None):
+def recover_to_isolated_folder(engine, version=None, expected_fingerprint=None):
     """Export plaintext to a new isolated folder; never touches live tasks."""
     with TaskCheckpoint(engine.store.root / "_encrypted_checkpoint") as archive:
         snapshot = archive.load(version)
+        if expected_fingerprint is not None and _fingerprint(snapshot) != expected_fingerprint:
+            raise JournalError("The selected snapshot changed; request a new confirmation")
     from core.identity import data_home
     base = data_home() / "task_recovery"
     base.mkdir(parents=True, exist_ok=True)
-    if base.is_symlink():
-        raise ValueError("recovery directory cannot be a symbolic link")
+    if _is_link(base):
+        raise ValueError("recovery directory cannot be a symbolic link or junction")
     staging = Path(tempfile.mkdtemp(prefix=".partial-", dir=base))
     destination = base / ("recovery-" + secrets.token_hex(12))
     try:
@@ -284,7 +348,9 @@ def recover_to_isolated_folder(engine, version=None):
                 handle.flush()
                 os.fsync(handle.fileno())
         (staging / "RECOVERY_INFO.txt").write_text(
-            "Offline recovery copy. Do not run tasks automatically. Attachments, generated files and external reports are not included.\n",
+            "Offline recovery copy. Do not run tasks automatically. External reports are not included.\n"
+            + ("Workspace attachments and generated files included. Treat them as untrusted; do not execute them automatically.\n"
+               if snapshot.get("artifacts_included") is True else "Attachments and generated files not included.\n"),
             encoding="utf-8")
         staging.rename(destination)
     except Exception:
