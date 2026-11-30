@@ -179,8 +179,16 @@ def _collect(engine, include_artifacts=False):
                         "data": base64.b64encode(data).decode("ascii")})
     if _candidates(engine, include_artifacts) != candidates or any(_is_link(p) or stamp(p.stat()) != v for p, v in observed.items()):
         raise ValueError("task files changed while creating checkpoint")
-    if encrypted and _live_record_paths(engine.store) != logical:
-        raise JournalError("Live record set changed during checkpoint")
+    if encrypted:
+        if _live_record_paths(engine.store) != logical:
+            raise JournalError("Live record set changed during checkpoint")
+        for path, entry in zip(logical, entries):
+            record = engine.store.read_record(path, None)
+            if record is None:
+                raise JournalError("Live record disappeared during checkpoint")
+            data = json.dumps(record, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                raise JournalError("Live record content changed during checkpoint")
     scope = ("task-json-turns-research-notes; includes workspace attachments and generated files; excludes external reports"
              if include_artifacts else
              "task-json-turns-research-notes; excludes attachments, generated files and reports")
