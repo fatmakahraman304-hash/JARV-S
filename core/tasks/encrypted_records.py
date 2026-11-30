@@ -8,6 +8,7 @@ Workspaces, reports, logs, and old task roots are NOT migrated by this module.
 from __future__ import annotations
 
 from fnmatch import fnmatchcase
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -110,7 +111,7 @@ class EncryptedRecords:
         Caller must own the store exclusively and validate source relationships
         and terminal states separately. No existing record may be overwritten.
         """
-        seen = set()
+        seen = {}
         total = 0
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
@@ -120,10 +121,10 @@ class EncryptedRecords:
                 name = self._name(path)
                 if name in seen:
                     raise ValueError("Duplicate import record")
-                seen.add(name)
-                if len(seen) > 10000:
+                if len(seen) >= 10000:
                     raise ValueError("Import record count exceeds limit")
                 payload = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+                seen[name] = hashlib.sha256(payload).digest()
                 total += len(payload)
                 if len(payload) > _MAX_BYTES or total > 128_000_000:
                     raise ValueError("Import size exceeds limit")
@@ -135,9 +136,12 @@ class EncryptedRecords:
                 raise ValueError("Empty import")
             verified = set()
             for name, blob in self.db.execute("SELECT name,data FROM live_records"):
-                self._decode(name, blob)
+                value = self._decode(name, blob)
+                payload = json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+                if hashlib.sha256(payload).digest() != seen.get(name):
+                    raise JournalError("Import content verification failed")
                 verified.add(name)
-            if verified != seen:
+            if verified != set(seen):
                 raise JournalError("Import verification failed")
         return len(seen)
 

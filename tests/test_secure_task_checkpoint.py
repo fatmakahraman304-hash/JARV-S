@@ -447,6 +447,30 @@ class LiveEncryptedRecordTests(unittest.TestCase):
         self.assertEqual(reopened.read(b, None), {"id": "t456"})
         self.assertNotIn(b"PRIVATE IMPORT", (self.root / "_live_records" / "neural_sync.sqlite3").read_bytes())
 
+    def test_atomic_import_rejects_authenticated_but_changed_content(self):
+        from core.tasks.encrypted_records import EncryptedRecords, _AAD
+        records = EncryptedRecords(self.root)
+        self.addCleanup(records.close)
+        a = self.root / "t123.json"
+        b = self.root / "t456.json"
+        value = {"id": "t123", "title": "original"}
+        nonce = b"\x01" * 12
+        changed = nonce + records.cipher.encrypt(
+            nonce, b'{"id":"t123","title":"changed"}', _AAD + b"t123.json")
+
+        def source():
+            yield a, value
+            records.db.execute("UPDATE live_records SET data=? WHERE name=?",
+                               (changed, "t123.json"))
+            yield b, {"id": "t456"}
+
+        with self.assertRaisesRegex(JournalError, "content verification"):
+            records.import_empty(source())
+        self.assertFalse(records.exists(a))
+        self.assertFalse(records.exists(b))
+        self.assertEqual(records.import_empty([(a, value)]), 1)
+        self.assertEqual(records.read(a, None), value)
+
     def test_real_engine_plan_graph_and_turns_persist_as_ciphertext(self):
         from core.tasks.store import TaskStore
         engine = self.engine()

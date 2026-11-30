@@ -468,3 +468,10 @@ Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve so
 - #275 main 6e369d1a702597777c263eb1e3be1218571f9a1f üzerinde; yedi CI sonucu başarılı. AGENTS.md, 29 bölüm, son üç commit, açık PR listesi, encrypted_records.py ve test_secure_task_checkpoint.py incelendi. #60 kapsam dışı bırakıldı.
 - EncryptedRecords.import_empty boş izole hedefe tek SQLite işlemiyle yalnız ekleme yapar; kimlik, şifre doğrulaması, tekrar ve boyut sınırları uygulanır. Hata halinde işlem geri alınır. Testler eklendi, CI bekleniyor.
 - Bu yalnız altyapı metodudur; kaynak göçü, süreç koordinasyonu, ekler, anahtar kurtarma ve aktivasyon henüz yok. Gerçek kullanıcı verisi taşınmadı. Sonraki adım doğrulanmış kaynak envanterini izole hedefe bağlamak ve kesinti/aktivasyon protokolünü geliştirmek.
+
+## 2026-11-30 — ASCENSION: aktarım içerik doğrulaması
+
+- Başlangıç main: `f71e5397fd4468e4871636ea0f9e94ccae6dcf07`; #276 için altı CI iş akışı başarılı. Açık #60 kapsam dışı bırakıldı.
+- `EncryptedRecords.import_empty` kaynak JSON serileştirmesinin SHA-256 özetini bellekte tutar; işlem bitmeden doğrulanmış hedef içeriğiyle karşılaştırır. Geçerli şifreli fakat farklı içerik de tüm aktarımı geri aldırır. Özetler diske veya loga yazılmaz.
+- Regresyon testi aynı işlemde geçerli fakat farklı şifreli içerik yerleştirir; iki kaydın da geri alındığını ve sonraki aktarımın başarılı olduğunu denetler. Yerel test çalıştırılmadı; CI bekleniyor.
+- AGENTS.md, 29 bölüm tablosu, son üç commit, açık PR listesi, core/tasks/encrypted_records.py ve tests/test_secure_task_checkpoint.py incelendi. 13. bölüm için ara güvenilirlik iyileştirmesi; diğer kabul durumları değişmedi. Kaynak ilişkileri, çevrimdışı göç, aktivasyon, ekler ve anahtar kurtarma açık. Gerçek kullanıcı verisi, canlı model, fiziksel cihaz ve GÜNCELLE kabulü yapılmadı.
