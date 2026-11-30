@@ -551,6 +551,28 @@ class LiveEncryptedRecordTests(unittest.TestCase):
         self.assertEqual(checkpoint.verify(engine), info)
         self.assertTrue((self.root / "unexpected.json").exists())
 
+    def test_changed_live_content_does_not_replace_existing_snapshot(self):
+        engine = self.engine()
+        task = engine.start("PRIVATE ORIGINAL", deliver="silent")
+        checkpoint.checkpoint(engine)
+        previous = checkpoint.verify(engine)
+        original = engine.store.read_record
+        changed = False
+
+        def read_then_change(path, default):
+            nonlocal changed
+            value = original(path, default)
+            if not changed and path.name == task["id"] + ".json":
+                changed = True
+                engine.store._records.write(path, dict(value, title="PRIVATE CHANGED"))
+            return value
+
+        with patch.object(engine.store, "read_record", side_effect=read_then_change):
+            with self.assertRaisesRegex(JournalError, "content changed"):
+                checkpoint.checkpoint(engine)
+        self.assertTrue(changed)
+        self.assertEqual(checkpoint.verify(engine), previous)
+
     def test_corrupt_live_record_does_not_replace_existing_snapshot(self):
         engine = self.engine()
         task = engine.start("PRIVATE TASK", deliver="silent")

@@ -475,3 +475,11 @@ Başlangıç main: `8ede24aaf180b844163e0bf088682c987bd9ad3d`; #252–#268 ve so
 - `EncryptedRecords.import_empty` kaynak JSON serileştirmesinin SHA-256 özetini bellekte tutar; işlem bitmeden doğrulanmış hedef içeriğiyle karşılaştırır. Geçerli şifreli fakat farklı içerik de tüm aktarımı geri aldırır. Özetler diske veya loga yazılmaz.
 - Regresyon testi aynı işlemde geçerli fakat farklı şifreli içerik yerleştirir; iki kaydın da geri alındığını ve sonraki aktarımın başarılı olduğunu denetler. Yerel test çalıştırılmadı; CI bekleniyor.
 - AGENTS.md, 29 bölüm tablosu, son üç commit, açık PR listesi, core/tasks/encrypted_records.py ve tests/test_secure_task_checkpoint.py incelendi. 13. bölüm için ara güvenilirlik iyileştirmesi; diğer kabul durumları değişmedi. Kaynak ilişkileri, çevrimdışı göç, aktivasyon, ekler ve anahtar kurtarma açık. Gerçek kullanıcı verisi, canlı model, fiziksel cihaz ve GÜNCELLE kabulü yapılmadı.
+
+
+## 2026-11-30 — Şifreli yedek içerik değişikliği denetimi
+
+- Başlangıç main: `b15f82703f40b86993c9b49805d574e0e383d563`; #277 için altı CI iş akışı başarılı. #60 kapsam dışı bırakıldı.
+- `_collect` şifreli kayıtları ikinci kez doğrular ve ilk içerik özetiyle karşılaştırır; aynı kimlik altında değişen içerik yeni yedeği reddeder. Bu çift okuma tam işlemsel anlık görüntü veya harici süreç izolasyonu garantisi değildir.
+- Regresyon testi aynı kimlikte geçerli şifreli içerik değişimini ve önceki yedeğin korunmasını denetler. Yerel test çalıştırılmadı; CI bekleniyor.
+- AGENTS.md, 29 bölüm tablosu, son üç commit, açık PR listesi, encrypted_records.py, secure_checkpoint.py ve test_secure_task_checkpoint.py incelendi. 13. bölüm ara iyileştirmesi; diğer kabul durumları değişmedi. Sonraki adım işlemsel anlık görüntü ve doğrulanmış çevrimdışı göç. Canlı model, fiziksel cihaz ve GÜNCELLE kabulü yapılmadı.
