@@ -73,6 +73,12 @@ class PhoneCommandCenter(unittest.TestCase):
                 self.assertEqual(len(controller.server.store.rows('SELECT id FROM jobs')),1)
                 self.js(view,"document.querySelector('[data-job]').click()")
                 self.wait(lambda:self.js(view,"document.querySelector('.fc-result').textContent.includes('queued')"))
+                self.js(view,"document.querySelector('[data-tab=health]').click()")
+                self.wait(lambda:self.js(view,"document.querySelector('.fc-body').textContent.includes('Canlı servis')"))
+                self.assertIn('Yerel video',self.js(view,"document.querySelector('.fc-body').textContent"))
+                self.assertIn('Son kontrol:',self.js(view,"document.querySelector('.fc-body').textContent"))
+                self.assertEqual(len(controller.server.store.rows('SELECT id FROM jobs')),1)
+                self.js(view,"document.querySelector('[data-tab=jobs]').click()")
                 until=time.monotonic()+.3
                 while time.monotonic()<until:self.app.processEvents();time.sleep(.01)
                 out=ROOT/'artifacts';out.mkdir(exist_ok=True)
