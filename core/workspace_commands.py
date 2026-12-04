@@ -99,6 +99,9 @@ def dispatch(command,controller=None,player=None):
     with _lock:
         with store.connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS command_receipts(id TEXT PRIMARY KEY,digest TEXT NOT NULL,result TEXT,created REAL NOT NULL)')
+            # Claim the write transaction before scanning. A concurrent queue
+            # write otherwise makes upgrading a WAL read snapshot fail busy.
+            db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT digest,result FROM command_receipts WHERE id=?',(rid,)).fetchone()
             if row:
                 if row['digest']!=digest:raise ValueError('İstek kimliği farklı bir komutta kullanılmış')

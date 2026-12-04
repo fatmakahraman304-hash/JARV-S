@@ -49,6 +49,30 @@ class CommandCenter(unittest.TestCase):
         self.assertEqual(self.call('project',{'name':'one'})['error'],'outcome_unknown')
         self.assertEqual(len(self.call('status')['data']['projects']),1)
 
+    def test_receipt_recovery_serializes_with_background_database_writes(self):
+        data={'kind':'agent','payload':{'prompt':'Concurrent recovery'}}
+        original=self.call('submit',data)['data']['id']
+        store=self.controller.server.store
+        store.execute('UPDATE command_receipts SET result=NULL')
+        decode=json.loads;started=threading.Event();finished=threading.Event()
+        def write():
+            started.set()
+            try:store.set_setting('concurrent-fixture',True)
+            finally:finished.set()
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            futures=[]
+            def parse(value,*args,**kwargs):
+                result=decode(value,*args,**kwargs)
+                if isinstance(result,dict) and result.get('_request_id') and not futures:
+                    futures.append(pool.submit(write))
+                    self.assertTrue(started.wait(1));finished.wait(.1)
+                return result
+            with patch('core.workspace_commands.json.loads',side_effect=parse):
+                recovered=self.call('submit',data)
+            self.assertEqual(recovered['data']['id'],original)
+            futures[0].result(timeout=2)
+        self.assertTrue(store.setting('concurrent-fixture'))
+
     def test_receipt_recovery_finds_original_beyond_recent_history_and_restart(self):
         data={'kind':'agent','payload':{'prompt':'Original task'}}
         original=self.call('submit',data)['data']['id']
