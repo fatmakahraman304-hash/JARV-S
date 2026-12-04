@@ -1190,7 +1190,9 @@ def _cycle() -> None:
                 _reply(cid, "Bu komut daha önce alındı; sonucu doğrulanamadı ve otomatik tekrarlanmadı.")
             continue
         _state["done"].add(cid)
-        if cmd.get("kind") in _ITEM_KINDS:
+        if cmd.get('kind') == 'workspace':
+            _run_workspace_command(cid,cmd.get('command'))
+        elif cmd.get("kind") in _ITEM_KINDS:
             _receive_item(cid, cmd, str(cmd.get("from") or "cihaz"))
         else:
             _run_command(cid, str(cmd.get("text") or ""), str(cmd.get("from") or "cihaz"))
@@ -1559,3 +1561,15 @@ def _assistant_name() -> str:
         return get_assistant_name() or "FRIDAY"
     except Exception:
         return "FRIDAY"
+
+
+def _run_workspace_command(cid,command):
+    """The existing paired private mailbox carries structured FRIDAY commands."""
+    def work():
+        try:
+            from core.workspace_commands import dispatch
+            result=dispatch(command)
+        except Exception as exc:
+            result={'ok':False,'error':'workspace_unavailable','message':type(exc).__name__}
+        _reply(cid,json.dumps(result,ensure_ascii=False))
+    threading.Thread(target=work,daemon=True,name='sync-workspace').start()

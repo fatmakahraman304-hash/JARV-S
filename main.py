@@ -4495,7 +4495,7 @@ def main():
         start_flash_diagnostics(ui._app, ui._win, notify=ui.write_log)
     except Exception as exc:
         print(f"[window-flash] diagnostics unavailable: {type(exc).__name__}")
-    from core.second_brain_service import Controller
+    from core.workspace_service import Controller, bind
     from memory.continuity import recover_jobs
     try:
         recover_jobs()
@@ -4503,9 +4503,10 @@ def main():
     except Exception as exc:
         ui.write_log(f"SYS: Görev günlüğü okunamadı: {exc}")
     second_brain = Controller(ui, ready=lambda: ui._win._ready)
+    bind(second_brain)
     ui._win._brain_controller = second_brain
     ui._app.aboutToQuit.connect(second_brain.stop)
-    second_brain.start()
+    # FRIDAY starts lazily when its panel opens; voice startup remains independent.
     holder: dict = {}
 
     def runner():

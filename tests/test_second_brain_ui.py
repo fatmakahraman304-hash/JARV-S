@@ -1,153 +1,105 @@
-"""The autonomous brain graph shows evidence while workers stay off Qt."""
+"""The former brain dock opens the real embedded FRIDAY laptop workspace."""
 import os
+os.environ.setdefault('QT_QPA_PLATFORM','offscreen')
+os.environ.setdefault('QTWEBENGINE_DISABLE_SANDBOX','1')
+os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS','--disable-gpu --disable-dev-shm-usage')
 import tempfile
-import threading
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QApplication, QWidget, QLineEdit
-from gui.second_brain import SecondBrainPanel
+from unittest.mock import patch,Mock
+from PyQt6.QtCore import QCoreApplication,Qt
+QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+from PyQt6.QtWidgets import QApplication
+from gui.workspace_panel import WorkspacePanel,QWebEngineView
+from core.workspace_service import Controller
+from core.tasks.engine import TaskEngine
 from memory import continuity
 
-
-class Window(QWidget):
-    _log_sig = pyqtSignal(str)
-    _codejob_sig = pyqtSignal(object)
+ROOT=Path(__file__).resolve().parents[1]
 
 
 class SecondBrainUI(unittest.TestCase):
-    def wait(self, app, panel):
-        deadline = time.monotonic() + 3
-        while panel.busy and time.monotonic() < deadline:
-            app.processEvents()
+    @classmethod
+    def setUpClass(cls):
+        cls.app=QApplication.instance() or QApplication(['friday-ui-tests'])
+
+    def wait(self,condition,seconds=15):
+        until=time.monotonic()+seconds
+        while time.monotonic()<until:
+            self.app.processEvents()
+            if condition():return
             time.sleep(.01)
-        self.assertFalse(panel.busy)
+        self.fail('UI condition timed out')
 
-    def test_graph_follows_real_phase_and_pausing_stops_flow(self):
-        app = QApplication.instance() or QApplication([])
-        entered, release = threading.Event(), threading.Event()
-        data = {"enabled": True, "area": "memory", "phase": "Deneniyor",
-                "events": [{"time": time.time(), "area": "memory", "status": "running",
-                            "detail": "Hafıza kaynakları inceleniyor."}], "results": []}
-        def snapshot():
-            entered.set()
-            release.wait(2)
-            return data
-        window = Window()
-        window._brain_controller = Mock(snapshot=snapshot)
-        window.show()
-        panel = SecondBrainPanel(window)
-        try:
-            panel.show()
-            app.processEvents()
-            self.assertTrue(entered.wait(1))
-            self.assertTrue(panel.busy)
-            self.assertTrue(panel.isVisible())
-            self.assertEqual(panel.findChildren(QLineEdit), [])
-            release.set()
-            self.wait(app, panel)
-            self.assertEqual(panel.canvas._counts, {"memory": 1})
-            self.assertIn("Hafıza kaynakları", panel.detail.toPlainText())
-            panel.finished(dict(data, enabled=False))
-            self.assertEqual(panel.canvas._counts, {})
-            panel.hide()
-            self.assertFalse(panel.animation.isActive())
-        finally:
-            release.set()
-            panel.timer.stop()
-            panel.animation.stop()
-            panel.close()
-            window.close()
+    def js(self,panel,script):
+        result=[];panel.view.page().runJavaScript(script,lambda value:result.append(value))
+        self.wait(lambda:bool(result));return result[0]
 
-    def test_dock_opens_in_center_and_returns_to_face(self):
+    def test_native_dock_laptop_layout_routing_and_return(self):
+        if QWebEngineView is None:self.skipTest('Qt WebEngine unavailable')
         from gui.window import MainWindow
-        app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as directory, patch.object(continuity, "data_dir", return_value=Path(directory)):
-            window = MainWindow("")
+        with tempfile.TemporaryDirectory() as directory,patch.object(continuity,'data_dir',return_value=Path(directory)/'continuity'),patch('core.workspace_models.providers',return_value=[]):
+            root=Path(directory)
+            engine=TaskEngine(root/'tasks',root/'reports',[ROOT/'agents'],autostart=False)
+            controller=Controller(root=root/'workspace',engine=engine)
+            window=MainWindow('');window._close_setup();window._overlay.hide();window._ready=True;window._brain_controller=controller
+            window._open_providers=Mock()
             try:
-                window.show()
-                self.assertEqual(window._brain_btn._kind, "brain")
-                self.assertEqual(window._brain_btn.text(), "")
-                window._brain_btn.click()
-                panel = window._second_brain_panel
-                self.wait(app, panel)
-                self.assertIs(window._hud_cam_stack.currentWidget(), panel)
-                self.assertFalse(panel.isWindow())
-                panel.back_requested.emit()
-                self.assertIs(window._hud_cam_stack.currentWidget(), window.hud)
-                self.assertFalse(window._brain_btn.isChecked())
-                window._brain_btn.click()
-                self.wait(app, panel)
-                window._set_control_center(True)
-                self.assertFalse(window._brain_btn.isChecked())
-                self.assertTrue(window._cc_btn.isChecked())
+                window.resize(1366,768);window.show();window._brain_btn.click()
+                panel=window._second_brain_panel
+                self.assertIsInstance(panel,WorkspacePanel);self.assertIs(window._hud_cam_stack.currentWidget(),panel)
+                self.assertFalse(panel.isWindow());self.assertIn('FRIDAY',window._brain_btn.toolTip())
+                self.wait(lambda:not panel.busy and bool(controller.url))
+                self.wait(lambda:self.js(panel,"typeof serviceReady!=='undefined' && serviceReady && document.body.classList.contains('friday-workspace')"))
+                self.assertEqual(self.js(panel,"document.title"),'FRIDAY / Çalışma Merkezi')
+                from PyQt6.QtGui import QStandardItemModel,QStandardItem
+                from PyQt6.QtCore import QUrl
+                sources=QStandardItemModel();sources.appendRow(QStandardItem('Test ekranı'))
+                request=Mock();request.screensModel.return_value=sources;request.windowsModel.return_value=None
+                with patch('PyQt6.QtWidgets.QInputDialog.getItem',return_value=('Ekran 1 · Test ekranı',False)):
+                    panel.choose_capture(request)
+                request.cancel.assert_called_once();request.selectScreen.assert_not_called()
+                with patch('PyQt6.QtWidgets.QInputDialog.getItem',return_value=('Ekran 1 · Test ekranı',True)):
+                    panel.choose_capture(request)
+                request.selectScreen.assert_called_once()
+                with patch.object(panel.view.page(),'setFeaturePermission') as permission,patch('PyQt6.QtWidgets.QMessageBox.question') as question:
+                    from PyQt6.QtWebEngineCore import QWebEnginePage
+                    panel.media_permission(QUrl('https://outside.invalid'),QWebEnginePage.Feature.MediaAudioCapture)
+                    question.assert_not_called()
+                    self.assertEqual(permission.call_args.args[-1],QWebEnginePage.PermissionPolicy.PermissionDeniedByUser)
+                self.assertEqual(self.js(panel,"getComputedStyle(document.body).backgroundColor"),'rgb(6, 11, 22)')
+                self.assertGreater(self.js(panel,"document.querySelector('nav .label').getBoundingClientRect().width"),70)
+                self.assertEqual(self.js(panel,"document.querySelector('.brand>span+span').firstChild.textContent"),'FRIDAY')
+                for width,height in ((1366,768),(1280,720)):
+                    window.resize(width,height);self.app.processEvents()
+                    self.js(panel,"navigate('Görev Merkezi')")
+                    self.wait(lambda:self.js(panel,"document.querySelector('.reference-agent-grid')!==null"))
+                    self.assertLessEqual(self.js(panel,'document.documentElement.scrollWidth'),self.js(panel,'window.innerWidth')+1)
+                    self.js(panel,"navigate('Sağlayıcılar')")
+                    self.wait(lambda:self.js(panel,"document.querySelector('#friday-routing')!==null"))
+                    self.assertEqual(self.js(panel,"document.querySelectorAll('[data-friday-role]').length"),6)
+                    self.assertLessEqual(self.js(panel,'document.documentElement.scrollWidth'),self.js(panel,'window.innerWidth')+1)
+                self.js(panel,"navigate('Tartışma')")
+                self.wait(lambda:self.js(panel,"document.querySelector('select#debate-model-a')!==null"))
+                self.js(panel,"navigate('Kod Arenası')")
+                self.wait(lambda:self.js(panel,"document.querySelector('select#arena-0')!==null"))
+                self.js(panel,"navigate('Görev Merkezi');")
+                self.wait(lambda:self.js(panel,"document.querySelector('.reference-agent-grid')!==null"))
+                window.resize(1366,768);self.app.processEvents()
+                until=time.monotonic()+.5
+                while time.monotonic()<until:self.app.processEvents();time.sleep(.01)
+                out=ROOT/'artifacts';out.mkdir(exist_ok=True)
+                self.assertTrue(window.grab().save(str(out/'friday-workspace-laptop.png')))
+                self.js(panel,"document.querySelector('#settings').click()")
+                self.wait(lambda:window._open_providers.call_count==1)
+                window._open_providers.assert_called_once()
+                panel.back_requested.emit();self.assertIs(window._hud_cam_stack.currentWidget(),window.hud)
+                self.assertFalse(window._brain_btn.isChecked());self.assertFalse(panel.timer.isActive())
             finally:
-                panel = window.__dict__.get("_second_brain_panel")
-                if panel is not None:
-                    panel.timer.stop()
-                    panel.animation.stop()
-                    self.wait(app, panel)
-                window.close()
-
-    def test_report_copy_error_filter_and_visible_scope(self):
-        app = QApplication.instance() or QApplication([])
-        window = Window()
-        window._brain_controller = Mock()
-        panel = SecondBrainPanel(window)
-        rows = [{'area': 'voice', 'status': 'failed', 'detail': 'PCM fixture mismatch',
-                 'location': 'feature_checks.py:10', 'duration_ms': 3, 'updated': time.time()},
-                {'area': 'memory', 'status': 'passed', 'detail': 'Memory fixture passed',
-                 'location': '', 'duration_ms': 2, 'updated': time.time()}]
-        try:
-            panel.finished({'enabled': True, 'phase': 'Hata', 'area': 'voice',
-                            'results': rows, 'events': []})
-            self.assertIn('Hata: 1', panel.summary.text())
-            self.assertIn('PCM fixture mismatch', panel.detail.toPlainText())
-            panel.errors.setChecked(True)
-            self.assertNotIn('Memory fixture passed', panel.detail.toPlainText())
-            panel.copy.click()
-            copied = QApplication.clipboard().text()
-            self.assertIn('PCM fixture mismatch', copied)
-            self.assertIn('Mikrofon, hoparlör ve canlı ses denenmedi', copied)
-            self.assertIn('feature_checks.py:10', copied)
-        finally:
-            panel.close()
-            window.close()
-
-    def test_real_controller_probe_keeps_qt_responsive(self):
-        from core.second_brain_service import Controller
-        from PyQt6.QtCore import QTimer
-        app = QApplication.instance() or QApplication([])
-        with tempfile.TemporaryDirectory() as directory, patch.object(continuity, 'data_dir', return_value=Path(directory)):
-            window = Window()
-            controller = Controller(Mock())
-            window._brain_controller = controller
-            panel = SecondBrainPanel(window)
-            ticks = []
-            timer = QTimer()
-            timer.setInterval(10)
-            timer.timeout.connect(lambda: ticks.append(True))
-            worker = threading.Thread(target=lambda: controller.cycle(now=100))
-            try:
-                timer.start()
-                worker.start()
-                deadline = time.monotonic() + 10
-                while worker.is_alive() and time.monotonic() < deadline:
-                    app.processEvents()
-                    time.sleep(.005)
-                worker.join(1)
-                self.assertFalse(worker.is_alive())
-                self.assertGreater(len(ticks), 0)
-                snapshot = controller.snapshot()
-                self.assertEqual(snapshot['results'][0]['status'], 'passed')
-                panel.finished(snapshot)
-                self.assertIn('Geçti: 1', panel.summary.text())
-            finally:
-                controller.stop()
-                worker.join(3)
-                timer.stop()
-                panel.close()
-                window.close()
+                controller.stop();engine.close();window.close()
+                panel=window.__dict__.get('_second_brain_panel')
+                if panel:panel.shutdown_webview()
+                window.deleteLater();self.app.processEvents()
+                until=time.monotonic()+.5
+                while time.monotonic()<until:self.app.processEvents();time.sleep(.01)

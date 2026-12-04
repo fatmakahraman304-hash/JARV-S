@@ -942,3 +942,9 @@ def parse_json(raw: str, default=None):
                 continue
             return value
     return default
+
+
+def agent_message(messages, tools=None, role='general', provider=''):
+    """Tool-capable workspace turn with FRIDAY's configured credentials."""
+    from core.workspace_models import message
+    return message(messages, tools=tools, role=role, provider=provider)

@@ -1,0 +1,19 @@
+name: FRIDAY unified command center
+on:
+  pull_request:
+    paths: ['core/workspace*.py', 'core/tasks/**', 'gui/workspace_panel.py', 'integrations/workspace/**', 'web/workspace.js', 'web/app.js', 'web/sw.js', 'dashboard/**', 'tests/test_workspace*', '.github/workflows/workspace-integration.yml']
+  workflow_dispatch:
+jobs:
+  shared-commands:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install google-genai httpx fastapi uvicorn cryptography psutil requests pillow
+      - run: python -m unittest -v tests.test_workspace_integration tests.test_workspace_commands tests.test_workspace_memory tests.test_dashboard_task_status tests.test_cognitive_engine
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check web/workspace.js && node --check web/app.js && node --check web/sw.js

@@ -1,0 +1,45 @@
+/* FRIDAY Reactor palette; Qt supplies live C palette and shared font families. */
+:root, body.friday-workspace {--bg:#060b16;--panel:#0b1628;--panel2:#10213a;--line:#253d57;--pri:#67defa;--pri-dim:#54a9c6;--acc:#b5a7ff;--green:#5ef0a8;--red:#ff5f5f;--text:#e8f2ff;--muted:#93aac5;--purple:var(--pri);--display-font:'Segoe UI',system-ui,sans-serif;--mono-font:Consolas,monospace}
+body.friday-workspace {background:var(--bg);color:var(--text);font:14px/1.5 var(--display-font);height:100vh;overflow:hidden}
+.friday-workspace aside {width:180px;background:var(--panel);border:0;border-right:1px solid var(--line);padding:12px 10px;overflow:hidden}
+.friday-workspace main {margin-left:180px;width:calc(100% - 180px);min-width:0;height:100vh}
+.friday-workspace .brand {height:56px;background:none;border-bottom:1px solid var(--line);padding:0 6px 12px;color:var(--text)}
+.friday-workspace .brand>span+span {font-size:21px;letter-spacing:.14em}.friday-workspace .brand small {font-size:10px;letter-spacing:.05em;color:var(--muted)}
+.friday-workspace .brand-icon {font-size:26px;color:var(--pri);text-shadow:none}
+.friday-workspace header.reference-header {height:auto;min-height:60px;background:var(--panel);border-color:var(--line);background-image:none;padding:10px 16px;flex-wrap:wrap;gap:8px}
+.friday-workspace .desktop-actions {gap:6px;flex-wrap:wrap}.friday-workspace .desktop-actions button {font-size:12px;padding:7px 10px}
+.friday-workspace #content {min-width:0;padding:16px;overflow:auto;scrollbar-color:var(--pri-dim) var(--panel)}
+.friday-workspace nav button {font-size:13px;min-height:30px;color:var(--muted);background:var(--panel);border-color:transparent}
+.friday-workspace nav button.active,.friday-workspace nav button:hover {background:var(--panel2);border-color:var(--pri-dim);color:var(--pri);box-shadow:none}
+.friday-workspace nav {margin-top:8px}.friday-workspace .sidebar-bottom {font-size:11px}
+.friday-workspace .reference-hero,.friday-workspace .youtube-reference-hero {background:linear-gradient(120deg,var(--panel2),var(--panel));background-image:linear-gradient(120deg,var(--panel2),var(--panel));border-color:var(--line);min-height:72px}
+.friday-workspace h1,.friday-workspace h2,.friday-workspace .reference-panel h2,.friday-workspace .reference-hero h1,.friday-workspace .youtube-reference-hero h1 {font-family:var(--display-font);color:var(--text);text-shadow:none}
+.friday-workspace h1 {font-size:25px;letter-spacing:-.02em}.friday-workspace h2,.friday-workspace .reference-panel h2 {font-size:19px}
+.friday-workspace p {line-height:1.55}.friday-workspace .reference-panel p {font-size:14px}.friday-workspace .hint,.friday-workspace small {color:var(--muted)}
+.friday-workspace .reference-panel,.friday-workspace .card,.friday-workspace .reference-agent-card,.friday-workspace .task-history,.friday-workspace .history-panel,.friday-workspace .conversation-panel,.friday-workspace .telemetry-panel,.friday-workspace .production-preview,.friday-workspace .production-browser,.friday-workspace .production-tree,.friday-workspace .code-reference-surface,.friday-workspace .debate-agent {background:var(--panel);border-color:var(--line);color:var(--text);box-shadow:none}
+.friday-workspace .reference-agent-card>p,.friday-workspace .agent-card-title h3,.friday-workspace label {color:var(--text)}
+.friday-workspace .reference-agent-card {min-height:195px;padding:14px}.friday-workspace .agent-card-title em {color:var(--muted)}
+.friday-workspace .primary,.friday-workspace .new {background:var(--pri);border-color:var(--pri);color:var(--bg);box-shadow:none;font-weight:650;font-size:13px}
+.friday-workspace .secondary,.friday-workspace .desktop-actions button,.friday-workspace .category-pills button {background:var(--panel2);border-color:var(--line);color:var(--text);box-shadow:none;font-size:12px}
+.friday-workspace .category-pills button.active {background:var(--pri);color:var(--bg);border-color:var(--pri)}
+.friday-workspace input,.friday-workspace select,.friday-workspace textarea {background:var(--bg);border-color:var(--line);color:var(--text);font-size:14px;font-family:var(--display-font);max-width:100%}
+.friday-workspace :is(input,textarea,select):focus {outline:2px solid var(--pri);outline-offset:1px;box-shadow:none}
+.friday-workspace button:focus-visible {outline:2px solid var(--pri);outline-offset:2px}
+.friday-workspace dialog,.friday-workspace .reference-dialog {background:var(--panel);border-color:var(--pri-dim);color:var(--text);max-width:min(650px,95vw)}
+.friday-workspace .reference-status {background:var(--panel2);border-color:var(--line)}.friday-workspace .reference-status b {font-size:14px}.friday-workspace .reference-status small {font-size:12px}.friday-workspace .reference-status strong {color:var(--pri)}
+.friday-workspace .reference-section-title,.friday-workspace .reference-agent-heading,.friday-workspace .panel-label {color:var(--pri)}
+.friday-workspace .tag {border-color:var(--pri-dim);color:var(--pri);background:var(--panel2)}
+.friday-workspace .reference-tabs button.active {background:var(--panel2);color:var(--pri);border-color:var(--pri)}
+.friday-workspace .agent-portrait {background:radial-gradient(circle,var(--pri-dim),var(--panel));border-color:var(--pri)}
+.friday-workspace .agent-portrait:after {content:'✧';display:grid;place-items:center;height:100%;font-size:30px;color:var(--text)}
+.friday-workspace .workspace-universe {filter:hue-rotate(15deg)}
+.friday-workspace footer {background:var(--bg);border-color:var(--line);font-size:11px;color:var(--muted)}
+.friday-workspace pre,.friday-workspace code {font-family:var(--mono-font);white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.friday-workspace .friday-section-head {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.friday-provider-grid,.friday-routing-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.friday-provider-grid .card {margin:0}.friday-routing-grid select {width:100%}
+.friday-workspace .reference-agent-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1250px){.friday-workspace aside{width:160px}.friday-workspace main{margin-left:160px;width:calc(100% - 160px)}.friday-workspace .reference-agent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.friday-workspace .chat-workspace{grid-template-columns:minmax(0,1fr) 230px}.friday-workspace .history-panel{display:none}.friday-workspace .reference-debate-layout{grid-template-columns:1fr}.friday-provider-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:950px){.friday-workspace aside{width:148px}.friday-workspace main{margin-left:148px;width:calc(100% - 148px)}.friday-workspace .desktop-actions{gap:4px}.friday-workspace .header-right{display:none}.friday-workspace .chat-workspace{display:block}.friday-workspace .telemetry-panel{display:none}.friday-workspace .reference-statuses{grid-template-columns:repeat(2,minmax(0,1fr))}.friday-routing-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.friday-workspace .production-layout{grid-template-columns:1fr}.friday-workspace .production-tree{display:none}.friday-workspace .reference-settings-grid{grid-template-columns:1fr 1fr}.friday-workspace .debate-agents{grid-template-columns:1fr}.friday-workspace .debate-rounds{display:none}}
+@media(max-width:650px){.friday-workspace aside{width:62px;padding:10px 5px}.friday-workspace main{margin-left:62px;width:calc(100% - 62px)}.friday-workspace nav button{font-size:0}.friday-workspace nav button span:first-child{font-size:19px}.friday-workspace .brand>span+span,.friday-workspace .sidebar-bottom,.friday-workspace aside .new{display:none}.friday-workspace .reference-agent-grid,.friday-provider-grid,.friday-routing-grid{grid-template-columns:1fr}.friday-workspace #content{padding:10px}.friday-workspace .reference-settings-grid{grid-template-columns:1fr}}
+
+.friday-workspace nav button .label{width:auto;flex:1;font-size:13px;min-width:0;display:block}.friday-workspace nav button span:first-child{flex:0 0 18px}.friday-workspace nav button{gap:7px}.friday-workspace .reference-agent-grid,.friday-workspace .friday-routing-grid{min-width:0}

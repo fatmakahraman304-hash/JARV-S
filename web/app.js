@@ -745,13 +745,13 @@ S.name = "FRIDAY";
     await Cloud.write({ [`inbox-${d.id}.json`]: body });
     return `${d.name} cihazına gönderildi${online(d) ? '' : ' (şu an kapalı görünüyor; açılınca görecek)'}.`;
   }
-  async function sendToPc(name, text, item = null) {
+  async function sendToPc(name, text, item = null, fixedTarget = '') {
     if (!Cloud.ok()) return 'Ortak hafıza kurulu değil; bilgisayara ulaşamıyorum.';
     await syncNow();
-    const pc = findPc(name);
+    const pc = fixedTarget ? devices.find(d=>d.kind==='pc'&&d.id===fixedTarget) : findPc(name);
     if (!pc) return 'Bağlı bir bilgisayar yok. Bilgisayarda FRIDAY açıkken "FRIDAY\'ı her cihaza kur" demen gerekiyor.';
     if (!online(pc)) return `${pc.name} şu an kapalı ya da çevrimdışı görünüyor.`;
-    const id = S.id + '-' + Date.now().toString(36);
+    const id = S.id + '-' + (crypto.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2));
     const f = await Cloud.read();
     const inbox = J(f[`inbox-${pc.id}.json`], []);
     inbox.push(item ? { ...item, text: item.kind === 'code' || item.kind === 'text' ? item.text : text, id, from: devName(), ts: nowIso() }
@@ -762,7 +762,7 @@ S.name = "FRIDAY";
       try {
         const g = await Cloud.read();
         const hit = J(g[`outbox-${pc.id}.json`], []).find(o => o.id === id);
-        if (hit) return `${pc.name}: ${hit.reply}`;
+        if (hit) return item?.kind==='workspace' ? hit.reply : `${pc.name}: ${hit.reply}`;
       } catch {}
     }
     return `${pc.name} komutu aldı ama henüz yanıt vermedi.`;
@@ -2315,8 +2315,17 @@ S.name = "FRIDAY";
   checkVersion();
 
   // ── device modules: web/dev-*.js reach the app only through this object ──
+  let workspaceTransport=Promise.resolve();
   window.FRIDAY = {
     get kind() { return KIND; }, S, save, $, esc, toast, sys, openSheet, closeSheets, askUser,
+    async workspaceTarget(){await syncNow();const pc=findPc('');if(!pc)throw new Error('Bağlı bilgisayar bulunamadı');return pc.id;},
+    workspaceRequest(command){
+      const task=workspaceTransport.catch(()=>{}).then(async()=>{
+        const raw=await sendToPc('', '', {kind:'workspace',command},command.target||'');
+        try{return JSON.parse(raw);}catch{throw new Error(raw||'Bilgisayara ulaşılamadı');}
+      });
+      workspaceTransport=task;return task;
+    },
     on(ev, fn) { (hooks[ev] = hooks[ev] || []).push(fn); if (ev === 'weather' && hudWeather) fn(hudWeather); },
     tool(decl, fn) { if (!TOOLS.some(t => t.name === decl.name)) TOOLS.push(decl); extraTools[decl.name] = fn; },
     prompt(fn) { extraPrompt.push(fn); },

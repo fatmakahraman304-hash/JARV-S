@@ -1226,3 +1226,9 @@ Licensed under **[Creative Commons BY-NC 4.0](https://creativecommons.org/licens
 ## Lisans
 
 Kullanıcı uyarlamasına ilişkin lisans ve özgün eser bildirimi [LICENSE](LICENSE) dosyasındadır.
+
+
+
+## FRIDAY birleşik komuta merkezi
+
+Laptop, sesli araçlar ve telefon aynı ajan, görev, üretim ve hafıza sistemine bağlandı. Mevcut API sağlayıcıları görev türüne göre kullanılır. Kurulum, telefon bağlantısı ve test sınırları için [birleşik merkez belgesine](docs/friday-birlesik-merkez.md) bakın.
