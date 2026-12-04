@@ -5,6 +5,13 @@ import uuid
 from pathlib import Path
 
 
+class ScopedConnection(sqlite3.Connection):
+    """Complete the transaction and release SQLite handles at scope exit."""
+    def __exit__(self,kind,value,traceback):
+        try:return super().__exit__(kind,value,traceback)
+        finally:self.close()
+
+
 class Store:
     def __init__(self, root, recover=True):
         self.root = Path(root).resolve()
@@ -45,7 +52,7 @@ class Store:
             db.execute("UPDATE approvals SET status='expired' WHERE status='pending'")
 
     def connect(self):
-        db = sqlite3.connect(self.database, timeout=30)
+        db = sqlite3.connect(self.database, timeout=30, factory=ScopedConnection)
         db.row_factory = sqlite3.Row
         db.execute('PRAGMA journal_mode=WAL')
         return db

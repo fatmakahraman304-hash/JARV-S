@@ -12,7 +12,7 @@ import httpx
 from core.workspace_commands import dispatch
 from core.workspace_service import Controller
 from core.tasks.engine import TaskEngine
-from dashboard.server import DashboardServer
+from dashboard.server import DashboardServer,_DEPS_OK
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -100,6 +100,19 @@ class CommandCenter(unittest.TestCase):
         self.assertEqual(runtime.store.job(identifier)['status'],'completed')
 
 
+    def test_database_scopes_close_and_roll_back_failed_transactions(self):
+        import sqlite3
+        store=self.controller.server.store
+        connection=store.connect()
+        with connection as db:db.execute('SELECT 1')
+        with self.assertRaises(sqlite3.ProgrammingError):connection.execute('SELECT 1')
+        with self.assertRaises(RuntimeError):
+            with store.connect() as db:
+                db.execute("INSERT INTO settings VALUES('rollback-fixture','true')")
+                raise RuntimeError('fixture failure')
+        self.assertIsNone(store.setting('rollback-fixture'))
+
+
 class NativeToolBridge(unittest.TestCase):
     def test_enabled_tool_requires_permission_and_uses_same_registry(self):
         from core.workspace_tools import run
@@ -127,6 +140,7 @@ class NativeToolBridge(unittest.TestCase):
         self.assertEqual(answers[0],('request',{'ok':True,'data':{'id':'same-job'}}))
 
 
+@unittest.skipUnless(_DEPS_OK,'requires optional FastAPI and uvicorn; the workspace CI installs them')
 class PairedPhoneAPI(unittest.IsolatedAsyncioTestCase):
     async def test_only_live_https_controller_can_reach_shared_queue(self):
         with tempfile.TemporaryDirectory() as directory:
