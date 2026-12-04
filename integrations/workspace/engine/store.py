@@ -170,6 +170,8 @@ class Store:
                 raise ValueError('Önce yayın veya borsa hesabındaki son işlem sonucunu kontrol edip yeniden başlatmayı onayla')
             identifier=uuid.uuid4().hex
             payload=dict(payload,retry_of=source_id)
+            # A retry is a new operation, not the original transport request.
+            payload.pop('_request_id',None)
             db.execute('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?)',(identifier,source['kind'],'queued',json.dumps(payload,ensure_ascii=False),None,None,now,now))
             db.execute('INSERT INTO job_restarts VALUES (?,?,?)',(source_id,identifier,now))
             db.execute('INSERT INTO events(job_id,message,created) VALUES (?,?,?)',(identifier,'Önceki görevden yeniden başlatıldı: '+source_id,now))

@@ -99,15 +99,18 @@ def dispatch(command,controller=None,player=None):
     with _lock:
         with store.connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS command_receipts(id TEXT PRIMARY KEY,digest TEXT NOT NULL,result TEXT,created REAL NOT NULL)')
+            # Claim the write transaction before scanning. A concurrent queue
+            # write otherwise makes upgrading a WAL read snapshot fail busy.
+            db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT digest,result FROM command_receipts WHERE id=?',(rid,)).fetchone()
             if row:
                 if row['digest']!=digest:raise ValueError('İstek kimliği farklı bir komutta kullanılmış')
                 if row['result']:return json.loads(row['result'])
                 # Recover an acknowledged submission after a lost response.
                 if op=='submit':
-                    for job in store.rows('SELECT id,payload FROM jobs ORDER BY created DESC LIMIT 1000'):
+                    for job in db.execute('SELECT id,payload,status FROM jobs ORDER BY created ASC'):
                         if json.loads(job['payload']).get('_request_id')==rid:
-                            result={'ok':True,'data':{'id':job['id'],'status':store.job(job['id'])['status']}}
+                            result={'ok':True,'data':{'id':job['id'],'status':job['status']}}
                             db.execute('UPDATE command_receipts SET result=? WHERE id=?',(json.dumps(result),rid));return result
                 return {'ok':False,'error':'outcome_unknown','message':'Önceki isteğin sonucu doğrulanamadı. İşlem otomatik tekrarlanmadı.'}
             db.execute('INSERT INTO command_receipts VALUES(?,?,NULL,?)',(rid,digest,time.time()))

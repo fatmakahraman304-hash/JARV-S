@@ -65,6 +65,12 @@ class PhoneCommandCenter(unittest.TestCase):
                 self.js(view,"document.querySelector('[data-fc=retry]').click()")
                 self.wait(lambda:self.js(view,"!window.FridayCommandCenter.pending&&!!document.querySelector('[data-job]')"))
                 self.assertEqual(len(controller.server.store.rows('SELECT id FROM jobs')),1)
+                # A lost validation response must not permanently block later commands.
+                self.js(view,"window.dropOnce=true;window.FridayCommandCenter.request('submit',{kind:'agent',payload:{prompt:''}}).catch(()=>document.querySelector('[data-fc=refresh]').click())")
+                self.wait(lambda:self.js(view,"!!document.querySelector('[data-fc=retry]')"))
+                self.js(view,"document.querySelector('[data-fc=retry]').click()")
+                self.wait(lambda:self.js(view,"!window.FridayCommandCenter.pending&&!document.querySelector('[data-fc=retry]')"))
+                self.assertEqual(len(controller.server.store.rows('SELECT id FROM jobs')),1)
                 self.js(view,"document.querySelector('[data-job]').click()")
                 self.wait(lambda:self.js(view,"document.querySelector('.fc-result').textContent.includes('queued')"))
                 until=time.monotonic()+.3
