@@ -42,19 +42,26 @@ class FridayRuntime(Runtime):
 
         try:
             self.check(identifier);result=execute_job(self,self.store.job(identifier));self.check(identifier)
-            self.store.update_job(identifier,'completed',result);self.store.event(identifier,'Görev tamamlandı')
+            self.store.update_job(identifier,'completed',result);self.record_event(identifier,'Görev tamamlandı')
             self.publish_result(identifier)
             return 'done',str(result.get('answer') or 'FRIDAY çıktıları hazır')[:4000] if isinstance(result,dict) else 'FRIDAY çıktıları hazır'
         except Cancelled:
             interrupted=flags.get('halt') or self.stopping.is_set()
-            self.store.update_job(identifier,'interrupted' if interrupted else 'cancelled');self.store.event(identifier,'Görev durduruldu')
+            self.store.update_job(identifier,'interrupted' if interrupted else 'cancelled');self.record_event(identifier,'Görev durduruldu')
             return 'needs_review' if interrupted else 'cancelled','Görev durduruldu'
         except Exception as exc:
-            self.store.update_job(identifier,'failed',error=str(exc));self.store.event(identifier,'Hata · '+str(exc))
+            self.store.update_job(identifier,'failed',error=str(exc));self.record_event(identifier,'Hata · '+str(exc))
             return 'failed',str(exc)[:1000]
         finally:
             with self.lock:
                 self.cancel_events.pop(identifier,None);self.engine_flags.pop(identifier,None)
+
+    def record_event(self,identifier,message):
+        """An optional activity entry must not replace a durable job outcome."""
+        try:self.store.event(identifier,message)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception('FRIDAY activity entry could not be saved for %s',identifier)
 
 
     def publish_result(self,identifier):

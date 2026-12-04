@@ -105,9 +105,9 @@ def dispatch(command,controller=None,player=None):
                 if row['result']:return json.loads(row['result'])
                 # Recover an acknowledged submission after a lost response.
                 if op=='submit':
-                    for job in store.rows('SELECT id,payload FROM jobs ORDER BY created DESC LIMIT 1000'):
+                    for job in db.execute('SELECT id,payload,status FROM jobs ORDER BY created ASC'):
                         if json.loads(job['payload']).get('_request_id')==rid:
-                            result={'ok':True,'data':{'id':job['id'],'status':store.job(job['id'])['status']}}
+                            result={'ok':True,'data':{'id':job['id'],'status':job['status']}}
                             db.execute('UPDATE command_receipts SET result=? WHERE id=?',(json.dumps(result),rid));return result
                 return {'ok':False,'error':'outcome_unknown','message':'Önceki isteğin sonucu doğrulanamadı. İşlem otomatik tekrarlanmadı.'}
             db.execute('INSERT INTO command_receipts VALUES(?,?,NULL,?)',(rid,digest,time.time()))

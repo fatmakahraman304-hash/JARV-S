@@ -49,6 +49,22 @@ class CommandCenter(unittest.TestCase):
         self.assertEqual(self.call('project',{'name':'one'})['error'],'outcome_unknown')
         self.assertEqual(len(self.call('status')['data']['projects']),1)
 
+    def test_receipt_recovery_finds_original_beyond_recent_history_and_restart(self):
+        data={'kind':'agent','payload':{'prompt':'Original task'}}
+        original=self.call('submit',data)['data']['id']
+        store=self.controller.server.store
+        store.update_job(original,'failed',error='fixture')
+        retry=self.call('restart',{'id':original},rid='test-restart-001')['data']['id']
+        self.assertNotIn('_request_id',store.job(retry)['payload'])
+        with store.connect() as db:
+            db.executemany('INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?)',[
+                (f'fixture-{i}','agent','completed','{}',None,None,time.time()+i,time.time()+i)
+                for i in range(1001)])
+            db.execute('UPDATE command_receipts SET result=NULL WHERE id=?',('test-request-001',))
+        recovered=self.call('submit',data)
+        self.assertEqual(recovered['data']['id'],original)
+        self.assertEqual(recovered['data']['status'],'failed')
+
     def test_code_job_gets_its_own_project(self):
         result=self.call('submit',{'kind':'agent','payload':{'prompt':'Bir program yaz','role':'kod'}})
         self.assertTrue(self.controller.server.store.job(result['data']['id'])['payload']['project_id'])
@@ -111,6 +127,15 @@ class CommandCenter(unittest.TestCase):
                 db.execute("INSERT INTO settings VALUES('rollback-fixture','true')")
                 raise RuntimeError('fixture failure')
         self.assertIsNone(store.setting('rollback-fixture'))
+
+    def test_activity_log_failure_preserves_completed_result_and_engine_outcome(self):
+        runtime=self.controller.server.runtime
+        identifier=runtime.store.create_job('agent',{'prompt':'one'})
+        with patch('integrations.workspace.engine.jobs.execute_job',return_value={'answer':'Saved answer'}),patch.object(runtime.store,'event',side_effect=OSError('fixture log failure')),patch.object(runtime,'publish_result'),self.assertLogs('core.workspace_service',level='ERROR'):
+            self.assertEqual(runtime.execute(identifier,{'cancel':False}),('done','Saved answer'))
+        job=runtime.store.job(identifier)
+        self.assertEqual(job['status'],'completed')
+        self.assertEqual(job['result']['answer'],'Saved answer')
 
 
 class NativeToolBridge(unittest.TestCase):
