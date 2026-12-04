@@ -1007,3 +1007,19 @@ def save_providers(mode: str = None, pipeline: dict = None, creds: dict = None,
 
     data["providers"] = _without_deepseek(block)
     _write_config(data)
+
+
+def get_workspace_routing() -> dict:
+    config=load_api_keys()
+    value = config.get('workspace_routing',config.get('umay_routing'))
+    return dict(value) if isinstance(value, dict) else {}
+
+
+def save_workspace_routing(values: dict) -> None:
+    from core.workspace_models import ROLES, providers
+    if not isinstance(values, dict):
+        raise ValueError('Görev dağılımı nesne olmalı')
+    ids = {row['id'] for row in providers()}
+    if any(role not in ROLES or not isinstance(pid,str) or (pid and pid not in ids) for role,pid in values.items()):
+        raise ValueError('Görev veya sağlayıcı kullanılamıyor')
+    _patch_config(workspace_routing=dict(values))

@@ -119,13 +119,27 @@ def _accessible_gemini(key: str):
             return None
 
 
+def _workspace_parts(turn, types):
+    content=turn.get('content',turn.get('text') or '')
+    if isinstance(content,str): return [types.Part(text=content)]
+    parts=[]
+    for item in content:
+        if item.get('type')=='text': parts.append(types.Part(text=item.get('text') or ''))
+        elif item.get('type')=='image_url':
+            url=item.get('image_url',{}).get('url','')
+            if not url.startswith('data:image/') or ';base64,' not in url: raise ValueError('Workspace images must be inline data')
+            mime,data=url[5:].split(';base64,',1)
+            parts.append(types.Part.from_bytes(data=base64.b64decode(data,validate=True),mime_type=mime))
+    return parts or [types.Part(text='')]
+
+
 def to_gemini(turns: list, signatures: bool = True) -> list:
     from google.genai import types
 
     out = []
     for t in turns:
         if t["role"] == "user":
-            out.append(types.Content(role="user", parts=[types.Part(text=t.get("text") or "")]))
+            out.append(types.Content(role="user", parts=_workspace_parts(t, types)))
         elif t["role"] == "model":
             parts = [types.Part(text=t["text"])] if t.get("text") else []
             for c in t.get("calls") or []:

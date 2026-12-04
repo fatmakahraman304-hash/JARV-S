@@ -1330,6 +1330,43 @@ class DashboardServer:
             asyncio.create_task(self.broadcast({"type": "sys", "text": "Güncelleme başladı."}))
             return JSONResponse({"ok": True, "message": "Güncelleme başladı; FRIDAY kendini yeniden açacak."})
 
+        @app.post('/api/workspace')
+        async def workspace_command(req: Request):
+            headers={'Cache-Control':'no-store'}
+            if req.url.scheme!='https' or not req.headers.get('authorization','').startswith('Bearer ') or not _auth(req):
+                return JSONResponse({'error':'Secure controller session required'},status_code=403,headers=headers)
+            raw=await req.body()
+            if len(raw)>60000:return JSONResponse({'error':'Command too large'},status_code=413,headers=headers)
+            try:
+                import json
+                from core.workspace_commands import dispatch
+                command=json.loads(raw)
+                result=await asyncio.to_thread(dispatch,command)
+                return JSONResponse(result,headers=headers)
+            except (ValueError,TypeError,KeyError):
+                return JSONResponse({'error':'Invalid FRIDAY command'},status_code=400,headers=headers)
+            except Exception:
+                return JSONResponse({'error':'FRIDAY command center unavailable'},status_code=503,headers=headers)
+
+        @app.get('/api/workspace/artifact/{name}')
+        async def workspace_artifact(req: Request,name: str):
+            if req.url.scheme!='https' or not req.headers.get('authorization','').startswith('Bearer ') or not _auth(req):
+                return JSONResponse({'error':'Secure controller session required'},status_code=403)
+            try:
+                from core.workspace_service import ensure
+                from integrations.workspace.engine.media import output_path
+                controller=await asyncio.to_thread(ensure)
+                path=output_path(controller.server.store,name)
+                if not path.is_file():raise ValueError('not found')
+                return FileResponse(path,filename=path.name,headers={'Cache-Control':'no-store'})
+            except (ValueError,OSError):return JSONResponse({'error':'Artifact unavailable'},status_code=404)
+
+        @app.get('/assets/workspace.js')
+        async def workspace_script():
+            from fastapi.responses import Response
+            path=Path(__file__).resolve().parent.parent/'web'/'workspace.js'
+            return Response(path.read_text(encoding='utf-8'),media_type='application/javascript',headers={'Cache-Control':'no-cache'})
+
         @app.get("/api/task-status")
         async def task_status(req: Request):
             if req.url.scheme != "https" or not _auth(req):

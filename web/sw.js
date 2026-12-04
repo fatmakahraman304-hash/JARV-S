@@ -3,7 +3,7 @@
 const BUILD = new URL(self.location.href).searchParams.get('v') || 'development';
 const PREFIX = 'aether-web:' + self.registration.scope + ':';
 const CACHE = PREFIX + BUILD;
-const SCRIPTS = ['reactor', 'chess', 'devkit', 'relay', 'app', 'dev-common', 'dev-phone',
+const SCRIPTS = ['workspace', 'reactor', 'chess', 'devkit', 'relay', 'app', 'dev-common', 'dev-phone',
                  'dev-tablet', 'dev-tv', 'dev-projector', 'dev-watch'];
 const suffix = BUILD === 'development' ? '' : '?v=' + BUILD;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png',
@@ -26,7 +26,8 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE);
     try {
       const response = await fetch(request, { cache: 'no-cache' });
-      if (response.ok || response.status < 500) return response;
+      if(response.ok){try{await cache.put(navigation ? new Request(new URL("index.html",self.registration.scope)) : request,response.clone());}catch{}return response;}
+      if(response.status < 500)return response;
       return await cache.match(navigation ? 'index.html' : request) || response;
     } catch (error) {
       const saved = await cache.match(navigation ? 'index.html' : request);

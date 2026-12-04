@@ -184,6 +184,7 @@
     <button type="button" id="m-tv">📺 Televizyona gönder</button>
     <button type="button" id="m-shot">🖼️ Ekran görüntüsü al</button>
     <button type="button" id="wake">⚡ FRIDAY'ı uyandır</button>
+    <button type="button" id="m-workspace">✧ FRIDAY Komuta Merkezi</button>
     <button type="button" id="m-task-status">Bu bilgisayardaki görevler</button>
     <button type="button" id="m-task-cancel">Bekleyen görevi iptal et</button>
     <button type="button" id="m-refresh">🔄 Cihazları yenile</button>
@@ -337,6 +338,21 @@
       opts.headers = Object.assign({}, opts.headers, { 'Authorization': `Bearer ${t.token}` });
       return fetch(t.base + path, opts);
     }
+    window.FridayDashboard={
+      workspaceTarget(){const t=T();return t.id+'|'+t.base;},
+      async workspaceRequest(command){
+        const t=T();if(command.target&&command.target!==t.id+'|'+t.base)throw new Error('Bu bekleyen istek başka bilgisayara ait. Önce o bilgisayarı seç.');
+        const response=await _authFetch('/api/workspace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command),redirect:'error'});
+        const result=await response.json();
+        if(!response.ok)throw new Error(result.error||'FRIDAY komuta merkezine ulaşılamadı');
+        return result;
+      },
+      async workspaceDownload(name){
+        const response=await _authFetch('/api/workspace/artifact/'+encodeURIComponent(name),{redirect:'error'});
+        if(!response.ok)throw new Error('Çıktı indirilemedi');
+        const link=document.createElement('a');link.href=URL.createObjectURL(await response.blob());link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+      }
+    };
     function selfFetch(path, opts = {}) {
       opts.headers = Object.assign({}, opts.headers, { 'Authorization': `Bearer ${selfToken}` });
       return fetch(path, opts);
@@ -1303,5 +1319,6 @@
       setInterval(refreshDevices, 8000);
     })();
   </script>
+<script src="/assets/workspace.js"></script>
 </body>
 </html>

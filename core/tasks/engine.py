@@ -139,6 +139,7 @@ class TaskEngine:
         self._context_fn = context_fn or default_context
         self._lock = threading.RLock()
         self._workers: dict[str, threading.Thread] = {}
+        self._workspace_handlers = {}
         self._flags: dict[str, dict] = {}
         self._stop = threading.Event()
         self._wake = threading.Event()
@@ -200,6 +201,9 @@ class TaskEngine:
     def _recover(self) -> None:
         for t in self.store.all():
             if t.get("status") != "running":
+                continue
+            if t.get('workspace'):
+                self._finish(t['id'],'needs_review',error='Workspace operation interrupted; review before restarting')
                 continue
             if t.get("cognitive_ref"):
                 from core.tasks.cognitive_tools import has_uncertain_call
@@ -336,6 +340,8 @@ class TaskEngine:
                     continue
                 if now < float(t.get("not_before") or 0) or now < float(t.get("quota_until") or 0):
                     continue
+                if t.get('workspace') and t['workspace']['name'] not in self._workspace_handlers:
+                    continue
                 self._flags[t["id"]] = {"cancel": False, "finish": bool(t.get("wrap_up")), "halt": False}
                 th = threading.Thread(target=self._work, args=(t["id"],), daemon=True,
                                       name=f"task-{t['id']}")
@@ -378,6 +384,10 @@ class TaskEngine:
     def _run(self, tid: str) -> None:
         task = self.store.get(tid)
         flags = self._flags[tid]
+        if task.get('workspace'):
+            from core.tasks.workspaces import run
+            run(self,task,flags)
+            return
         if task.get("cognitive_ref"):
             from core.tasks.cognitive_tools import has_uncertain_call
             if has_uncertain_call(task):
