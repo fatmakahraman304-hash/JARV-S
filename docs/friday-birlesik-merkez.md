@@ -28,7 +28,7 @@ Ajan profilleri görev talimatlarıdır. 68 ayrı modelin kurulu veya çalışı
 5. Yeni telefon web sürümünde aynı Komuta Merkezi düğmesi bulunur. Mevcut ortak cihaz eşitlemesi yapılandırılmış ve laptop açık olmalıdır. Yerel telefon panelinde eşleştirilmiş HTTPS oturumu gerekir.
 6. Telefon panelindeki Bu cihazı güncelle düğmesi mevcut web güncelleme akışını kullanır. GitHub Pages dağıtımı yeni modülü sürüm etiketleriyle yayımlar, servis çalışanı çevrimdışı önbelleğini yeniler.
 
-Telefon güncellemesi web/PWA kaynaklarını kapsar. Fiziksel telefona veya laptopa bu geliştirme ortamından kurulum yapılmadı. Kaynak değişiklikleri henüz GitHub’a gönderilmediği için mevcut çevrimiçi telefon sürümünün güncellendiği iddia edilmez.
+Telefon güncellemesi web/PWA kaynaklarını kapsar. Fiziksel telefona veya laptopa bu geliştirme ortamından kurulum yapılmadı. Telefon sürümünün yenilenmesi, değişikliklerin yayımlanmasına ve cihazın yeni web sürümünü yüklemesine bağlıdır.
 
 ## Tek görev ve tek sonuç
 
