@@ -48,6 +48,9 @@ def _perform(controller,op,data,request_id):
         from core.workspace_memory import remember
         remember(data.get('text',''));return {'saved':True}
     if op=='status':return _status(controller)
+    if op=='health':
+        from core.workspace_health import snapshot
+        return snapshot(controller)
     if op=='catalog':return capabilities(controller)
     if op=='job':
         job=store.job(data['id'])
@@ -86,7 +89,7 @@ def dispatch(command,controller=None,player=None):
     op=command.get('op');data=command.get('data',{})
     if not isinstance(data,dict):raise ValueError('Parametreler nesne olmalı')
     if len(json.dumps(command,ensure_ascii=False))>60000:raise ValueError('Komut çok büyük')
-    if not isinstance(op,str) or op not in MUTATIONS|{'status','catalog','job','read_artifact','memory'}:raise ValueError('Desteklenmeyen FRIDAY işlemi')
+    if not isinstance(op,str) or op not in MUTATIONS|{'status','catalog','job','read_artifact','memory','health'}:raise ValueError('Desteklenmeyen FRIDAY işlemi')
     if controller is None:
         from core.workspace_service import ensure
         controller=ensure(player)

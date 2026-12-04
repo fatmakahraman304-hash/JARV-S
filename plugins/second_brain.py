@@ -1,6 +1,6 @@
 """FRIDAY's own command center is available from the voice tool registry."""
 PLUGIN={'name':'friday_workspace','description':'Open FRIDAY command center, list all agents and enabled tools, start a persistent code/research/media task, inspect its result, or cancel it. Tasks share the laptop and phone command center.',
- 'parameters':{'type':'OBJECT','properties':{'action':{'type':'STRING','enum':['open','status','catalog','start','job','cancel']},
+ 'parameters':{'type':'OBJECT','properties':{'action':{'type':'STRING','enum':['open','status','catalog','health','start','job','cancel']},
  'task':{'type':'STRING'},'role':{'type':'STRING'},'project_id':{'type':'STRING'},'job_id':{'type':'STRING'}},'required':['action']}}
 
 
@@ -20,7 +20,7 @@ def run(parameters,player=None,session_memory=None):
             for key in ('role','project_id'):
                 if parameters.get(key):payload[key]=parameters[key]
             command={'op':'submit','data':{'kind':'agent','payload':payload,'source':'voice'},'request_id':uuid.uuid4().hex}
-        elif action in ('status','catalog'):command={'op':action}
+        elif action in ('status','catalog','health'):command={'op':action}
         elif action in ('job','cancel'):
             command={'op':action,'data':{'id':parameters.get('job_id','')},'request_id':uuid.uuid4().hex}
         else:return 'Desteklenmeyen FRIDAY işlemi.'

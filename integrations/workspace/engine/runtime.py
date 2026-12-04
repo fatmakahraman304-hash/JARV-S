@@ -20,6 +20,9 @@ class Runtime:
         self.lock = threading.Lock()
         self.keys = {}
         self.phases = {}
+        self.started_at = time.monotonic()
+        self.health_lock = threading.Lock()
+        self.heartbeats = {}
         self.full_access_until = 0
         self.full_access_enabled = False
         self.approved_tools = set()
@@ -36,6 +39,34 @@ class Runtime:
             for event in self.cancel_events.values():
                 event.set()
         self.wake.set()
+
+    def heartbeat(self, component, error=None):
+        now = time.monotonic()
+        with self.health_lock:
+            previous = self.heartbeats.get(component, {})
+            self.heartbeats[component] = {
+                'at': now, 'last_success': previous.get('last_success') if error else now,
+                'failures': previous.get('failures', 0) + int(error is not None),
+                'consecutive_failures': previous.get('consecutive_failures', 0) + 1 if error else 0,
+                # Never expose raw exception text, URLs, paths or credentials.
+                'error': type(error).__name__ if error else '',
+            }
+            return self.heartbeats[component]['consecutive_failures']
+
+    def health(self):
+        now = time.monotonic()
+        with self.health_lock:
+            beats = {key: dict(value) for key, value in self.heartbeats.items()}
+        components = {}
+        for key, thread in (('queue', self.worker), ('clock', self.clock)):
+            beat = beats.get(key, {})
+            age = now - beat['at'] if beat else None
+            state = 'stopped' if self.stopping.is_set() else 'degraded' if (not thread.is_alive() or beat.get('error') or (age is not None and age > 90)) else 'starting' if not beat else 'healthy'
+            components[key] = {'state': state, 'alive': thread.is_alive(),
+                               'heartbeat_age_seconds': round(age, 2) if age is not None else None,
+                               'failures': beat.get('failures', 0), 'error': beat.get('error', '')}
+        state = 'stopped' if self.stopping.is_set() else 'degraded' if any(c['state'] == 'degraded' for c in components.values()) else 'starting' if any(c['state'] == 'starting' for c in components.values()) else 'healthy'
+        return {'state': state, 'uptime_seconds': round(max(0, now - self.started_at), 2), 'components': components}
 
     def key(self, provider):
         return self.keys.get(provider, '')
@@ -150,9 +181,13 @@ class Runtime:
                         config = self.store.setting('thermal', {})
                         self.store.set_setting('thermal', dict(config, enabled=False))
                         self.store.set_setting('thermal_status', {'error': str(error), 'updated': time.time()})
+                self.heartbeat('clock')
             except Exception as error:
+                failures = self.heartbeat('clock', error)
                 if not self.stopping.is_set():
-                    self.store.event(None, 'Planlayıcı hatası: ' + str(error))
+                    if failures == 1 or failures % 10 == 0:
+                        import logging
+                        logging.getLogger(__name__).warning('FRIDAY clock delayed: %s', type(error).__name__)
             self.stopping.wait(.5)
 
     def work(self):
@@ -182,3 +217,4 @@ class Runtime:
             finally:
                 with self.lock:
                     self.cancel_events.pop(identifier, None)
+                    self.phases.pop(identifier, None)

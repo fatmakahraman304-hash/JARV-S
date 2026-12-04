@@ -18,11 +18,23 @@ class FridayRuntime(Runtime):
     def work(self):
         from core.tasks.workspaces import enqueue
         while not self.stopping.is_set():
-            for row in self.store.rows("SELECT id,kind FROM jobs WHERE status='queued' ORDER BY created"):
-                task=enqueue(self.engine,'workspace',row['id'],'FRIDAY · '+row['kind'])
-                if task['status'] in ('cancelled','failed','needs_review'):
-                    self.store.update_job(row['id'],'cancelled' if task['status']=='cancelled' else 'interrupted',error=task.get('error') or 'FRIDAY görevi durduruldu')
-            self.stopping.wait(.5)
+            error = None
+            try:
+                for row in self.store.rows("SELECT id,kind FROM jobs WHERE status='queued' ORDER BY created"):
+                    if self.stopping.is_set(): break
+                    try:
+                        task=enqueue(self.engine,'workspace',row['id'],'FRIDAY · '+row['kind'])
+                        if task['status'] in ('cancelled','failed','needs_review'):
+                            self.store.update_job(row['id'],'cancelled' if task['status']=='cancelled' else 'interrupted',error=task.get('error') or 'FRIDAY görevi durduruldu')
+                    except Exception as exc:
+                        error = exc
+            except Exception as exc:
+                error = exc
+            failures = self.heartbeat('queue', error)
+            if failures == 1 or (failures and failures % 10 == 0):
+                import logging
+                logging.getLogger(__name__).warning('FRIDAY queue delayed: %s', type(error).__name__)
+            self.stopping.wait(min(5, .5 * 2 ** min(failures, 4)))
 
     def check(self,identifier):
         super().check(identifier)
@@ -55,6 +67,7 @@ class FridayRuntime(Runtime):
         finally:
             with self.lock:
                 self.cancel_events.pop(identifier,None);self.engine_flags.pop(identifier,None)
+                self.phases.pop(identifier,None)
 
     def record_event(self,identifier,message):
         """An optional activity entry must not replace a durable job outcome."""
