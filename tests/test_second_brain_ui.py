@@ -71,6 +71,28 @@ class SecondBrainUI(unittest.TestCase):
                 self.assertEqual(self.js(panel,"getComputedStyle(document.body).backgroundColor"),'rgb(6, 11, 22)')
                 self.assertGreater(self.js(panel,"document.querySelector('nav .label').getBoundingClientRect().width"),70)
                 self.assertEqual(self.js(panel,"document.querySelector('.brand>span+span').firstChild.textContent"),'FRIDAY')
+                # Identical pages have one menu/palette destination; legacy
+                # links still reach that canonical screen.
+                destinations=self.js(panel,"Array.from(document.querySelectorAll('[data-ref-page]'),b=>b.dataset.refPage)")
+                self.assertEqual(len(destinations),len(set(destinations)))
+                self.assertNotIn('Ajanlar',destinations)
+                self.assertIn('Görev Merkezi',destinations)
+                self.js(panel,"navigate('Ajanlar')")
+                self.assertEqual(self.js(panel,'page'),'Görev Merkezi')
+                self.js(panel,"navigate('Sağlayıcılar')")
+                self.assertEqual(self.js(panel,'page'),'Modeller')
+                self.js(panel,"document.querySelector('#command-query').value='';drawCommands()")
+                labels=self.js(panel,"Array.from(document.querySelectorAll('#command-results button'),b=>b.querySelector('small').textContent==='Sayfa'?b.querySelector('b').textContent:null).filter(Boolean)")
+                self.assertEqual(len(labels),len(set(labels)))
+                self.assertNotIn('Sağlayıcılar',labels)
+                self.assertNotIn('Ajanlar',labels)
+                for tab,target,selector in [('agents','Görev Merkezi','.reference-agent-grid'),('outputs','Üretimler','#production-files'),('models','Modeller','#friday-routing'),('memory','Hafıza','#memory')]:
+                    self.js(panel,"window.FridayCommandCenter.open()")
+                    self.wait(lambda:self.js(panel,"!!document.querySelector('#fc-task')&&!document.querySelector('#fc-task button').disabled"))
+                    self.js(panel,f"document.querySelector('[data-tab={tab}]').click()")
+                    self.assertTrue(self.js(panel,"document.querySelector('#friday-command-center').hidden"))
+                    self.assertEqual(self.js(panel,'page'),target)
+                    self.wait(lambda:self.js(panel,f"!!document.querySelector('{selector}')"))
                 for width,height in ((1366,768),(1280,720)):
                     window.resize(width,height);self.app.processEvents()
                     self.js(panel,"navigate('Görev Merkezi')")

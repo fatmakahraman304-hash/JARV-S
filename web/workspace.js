@@ -63,7 +63,15 @@
   panel.querySelector('[data-fc="close"]').onclick=()=>{panel.hidden=true;};
   panel.querySelector('[data-fc="refresh"]').onclick=guard(refresh);
   const update=panel.querySelector('[data-fc="update"]');if(update)update.onclick=()=>document.querySelector('#upd-this')?.click();
-  panel.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();if(tab==='health')guard(refresh)();});
+  panel.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
+   const next=b.dataset.tab;
+   // Native desktop already has these screens. Phone/dashboard keep the
+   // shared views because they do not have the desktop workspace navigation.
+   if(api.workspacePages?.[next]&&typeof api.workspaceNavigate==='function'){
+    panel.hidden=true;api.workspaceNavigate(next);return;
+   }
+   tab=next;render();if(tab==='health')guard(refresh)();
+  });
   panel.querySelectorAll('[data-agent]').forEach(b=>b.onclick=()=>{tab='jobs';render();panel.querySelector('#fc-role').value=b.dataset.agent;panel.querySelector('#fc-prompt').focus();});
   panel.querySelectorAll('[data-job]').forEach(b=>b.onclick=guard(async()=>{const result=await request('job',{id:b.dataset.job});panel.querySelector('.fc-result').textContent=JSON.stringify(result,null,2);}));
   panel.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=guard(async()=>{await request('cancel',{id:b.dataset.cancel});await refresh();}));
