@@ -232,6 +232,21 @@ class WorkspaceProcessOutput(unittest.TestCase):
                 run_tool(runtime,{'id':'fixture','payload':{'project_id':'project'}},'run_command',{'argv':value})
         runtime.run_process.assert_not_called()
 
+    @unittest.skipUnless(__import__('os').name=='nt','requires native Windows Python installation')
+    def test_native_windows_gui_launch_alias_runs_turkish_script(self):
+        import os,sys
+        from integrations.workspace.engine.tools import run_tool
+        gui=Path(sys.executable).with_name('pythonw.exe')
+        if not gui.is_file():self.skipTest('Windows installation has no pythonw sibling')
+        project=self.store.create_project('UTF8 acceptance')
+        self.store.resolve(project,'hello.py').write_text('print("FRIDAY hazır")\n',encoding='utf-8')
+        args={'argv':['python','hello.py']}
+        with patch.object(sys,'executable',str(gui)),patch.object(sys,'frozen',False,create=True),patch.object(self.runtime,'permission',return_value=True),patch.dict(os.environ,{'PYTHONIOENCODING':'cp1254','PYTHONUTF8':'0'}):
+            result=run_tool(self.runtime,{'id':self.job,'payload':{'project_id':project}},'run_command',args)
+        self.assertEqual(result['returncode'],0)
+        self.assertEqual(result['output'].strip(),'FRIDAY hazır')
+        self.assertEqual(args['argv'],['python','hello.py'])
+
 
 class NativeToolBridge(unittest.TestCase):
     def test_enabled_tool_requires_permission_and_uses_same_registry(self):
