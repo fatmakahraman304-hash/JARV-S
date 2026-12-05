@@ -162,6 +162,11 @@ class Controller:
             if server:
                 server.runtime.stop();server.shutdown();server.server_close()
                 if self.thread and self.thread is not threading.current_thread(): self.thread.join(3)
+                # Stop the queue scanner and clock before their storage is released.
+                deadline=time.monotonic()+3
+                for thread in (server.runtime.worker,server.runtime.clock):
+                    if thread.ident is not None and thread is not threading.current_thread():
+                        thread.join(max(0,deadline-time.monotonic()))
                 self.server=None
 
 
