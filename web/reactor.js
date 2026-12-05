@@ -1,4 +1,4 @@
-/* FRIDAY Atelier aperture. Public state/level/fps API shared by all devices. */
+/* FRIDAY Rose ribbons. Public state/level/fps API shared by all devices. */
 (function(){'use strict';
  window.FridayReactor=function(canvas,opts={}){
   const ctx=canvas.getContext('2d');
@@ -17,16 +17,16 @@
    const w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
    ctx.clearRect(0,0,w,h);const x=w/2,y=h*.46,r=Math.min(w,h)*.34;
-   const css=getComputedStyle(document.documentElement),gold=css.getPropertyValue('--pri').trim()||'#d8bd91',ivory=css.getPropertyValue('--text').trim()||'#f2ede5';
-   const halo=ctx.createRadialGradient(x,y,0,x,y,r*1.35);halo.addColorStop(0,gold+'18');halo.addColorStop(1,gold+'00');
-   ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);ctx.lineWidth=Math.max(.8,dpr*.7);
+   const css=getComputedStyle(document.documentElement),gold=css.getPropertyValue('--pri').trim()||'#ff4fa3',ivory=css.getPropertyValue('--text').trim()||'#fff2fc';
+   const halo=ctx.createRadialGradient(x,y,0,x,y,r*1.35);halo.addColorStop(0,gold+'28');halo.addColorStop(1,gold+'00');
+   ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);ctx.lineWidth=Math.max(.8,dpr*.9);
    for(let band=0;band<5;band++){
     const spread=.11*band,sway=Math.sin(t*.2+band*.18)*(.08+amp*.08);
     ctx.beginPath();ctx.moveTo(x+r*.1,y+r*.8);
     ctx.bezierCurveTo(x-r*(1.1-spread),y+r*.1,x-r*(.9-spread),y-r*(.7+sway),x+r*.05,y-r*.8);
     ctx.bezierCurveTo(x+r*(1-spread),y-r*.7,x+r*(.9-spread),y+r*.2,x-r*.1,y+r*.75);
     ctx.bezierCurveTo(x+r*(.55-spread*.2),y+r*.3,x-r*.55,y-r*.2,x+r*.05,y-r*.8);
-    ctx.globalAlpha=(.35+band*.1)*(asleep?.35:1);ctx.strokeStyle=band%2?gold:ivory;ctx.stroke();
+    ctx.globalAlpha=(.55+band*.09)*(asleep?.35:1);ctx.strokeStyle=band%2?gold:ivory;ctx.stroke();
    }
    ctx.globalAlpha=1;
    if(api.name){ctx.font=`500 ${Math.max(10,r*.1)}px system-ui`;ctx.textAlign='center';ctx.fillText(api.name,x,y+r*1.35);}
