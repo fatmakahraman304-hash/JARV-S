@@ -5,11 +5,13 @@ It never changes power limits, drivers, model choice, or the user's local-only
 preference. A model must still fit the actual free RAM/VRAM.
 """
 from contextlib import contextmanager
+from contextvars import ContextVar
 import threading
 import time
 
 GPU_KINDS = frozenset({'comfy', 'pipeline', 'train', 'voice_clone', 'model_profile'})
 _gpu = threading.RLock()
+_cancel_check = ContextVar('friday_workspace_cancel_check', default=None)
 
 
 def group(kind):
@@ -18,6 +20,7 @@ def group(kind):
 
 @contextmanager
 def gpu_slot(check=None, timeout=None):
+    check = check or _cancel_check.get()
     started = time.monotonic()
     while True:
         if check:
@@ -38,12 +41,23 @@ def gpu_slot(check=None, timeout=None):
 def job_scope(runtime, job):
     # Pipelines acquire the slot per Comfy step; training acquires it only
     # after permission. Never reserve the GPU while awaiting user approval.
-    if job['kind'] in ('pipeline', 'train') or not group(job['kind']):
-        yield
-        return
-    runtime.phase(job['id'], 'resource_wait')
-    with gpu_slot(lambda: runtime.check(job['id'])):
-        yield
+    check = lambda: runtime.check(job['id'])
+    token = _cancel_check.set(check)
+    try:
+        if job['kind'] in ('pipeline', 'train') or not group(job['kind']):
+            yield
+        else:
+            runtime.phase(job['id'], 'resource_wait')
+            with gpu_slot(check):
+                yield
+    finally:
+        _cancel_check.reset(token)
+
+
+def check_cancelled():
+    check = _cancel_check.get()
+    if check:
+        check()
 
 
 def policy():

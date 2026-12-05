@@ -130,3 +130,24 @@ class ResourcePolicy(unittest.TestCase):
                 future=pool.submit(comfy,runtime,{'id':'fixture'}, {}, 'fixture')
                 self.assertFalse(entered.wait(.15))
             self.assertEqual(future.result(timeout=1),['fixture.mp4'])
+
+    def test_job_cancellation_reaches_a_waiting_local_model_without_fallback(self):
+        from core import workspace_models as models
+        from core.workspace_resources import job_scope
+        runtime=Runtime(Mock());cancel=threading.Event();runtime.cancel_events['fixture']=cancel
+        waiting=threading.Event()
+        llm=Mock();llm.complete.return_value=('unexpected',[])
+        def body():
+            with job_scope(runtime,{'id':'fixture','kind':'agent'}):
+                waiting.set()
+                return models.message([{'role':'user','content':'fixture'}],provider='local')
+        def independent():
+            with gpu_slot(timeout=.2):return True
+        rows=[{'id':'local','local':True,'tools':True,'vision':True}]
+        with patch.object(models,'providers',return_value=rows),patch('memory.config_manager.get_provider_config',return_value={}),patch('providers.registry.build',return_value=llm),ThreadPoolExecutor(max_workers=1) as pool:
+            with gpu_slot():
+                future=pool.submit(body);self.assertTrue(waiting.wait(1));cancel.set()
+                with self.assertRaises(Cancelled):future.result(timeout=1)
+            self.assertTrue(pool.submit(independent).result(timeout=1))
+        llm.complete.assert_not_called()
+        self.assertEqual(models._active.get('local',0),0)

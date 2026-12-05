@@ -100,6 +100,8 @@ def message(messages,tools=None,role='general',provider=''):
         started=time.monotonic();status='error'
         with _lock: _active[pid]=_active.get(pid,0)+1
         try:
+            from core.workspace_resources import check_cancelled
+            check_cancelled()
             if pid=='gemini':
                 tier=gemini.FAST if role=='fast' else gemini.SMART;reply=None
                 for model in gemini.usable_rungs([m for m in gemini._LADDERS[tier] if m!=gemini.LIVE and not m.startswith('prov:')]):
@@ -121,7 +123,10 @@ def message(messages,tools=None,role='general',provider=''):
             if reply.get('calls'):
                 result['tool_calls']=[{'id':c['id'],'type':'function','friday_signature':c.get('sig',''), 'function':{'name':c['name'],'arguments':json.dumps(c.get('args') or {},ensure_ascii=False)}} for c in reply['calls']]
             status='success';return result
-        except Exception: continue
+        except Exception:
+            from core.workspace_resources import check_cancelled
+            check_cancelled()
+            continue
         finally:
             with _lock:
                 _active[pid]-=1
