@@ -57,6 +57,7 @@ class PhoneCommandCenter(unittest.TestCase):
                 self.wait(lambda:self.js(view,"!!document.querySelector('#fc-task')&&!document.querySelector('#fc-task button').disabled"))
                 for width,height in ((390,844),(844,390),(430,932),(932,430)):
                     view.resize(width,height);self.app.processEvents()
+                    self.wait(lambda:self.js(view,'window.innerWidth')==width)
                     self.assertLessEqual(self.js(view,'document.documentElement.scrollWidth'),width+1)
                     self.assertLessEqual(self.js(view,"document.querySelector('#friday-command-center').getBoundingClientRect().right"),width)
                 view.resize(390,844)
