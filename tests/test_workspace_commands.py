@@ -162,6 +162,77 @@ class CommandCenter(unittest.TestCase):
         self.assertEqual(job['result']['answer'],'Saved answer')
 
 
+class WorkspaceProcessOutput(unittest.TestCase):
+    def setUp(self):
+        from integrations.workspace.engine.runtime import Runtime
+        from integrations.workspace.engine.store import Store
+        self.root=Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.store=Store(self.root);self.runtime=Runtime(self.store)
+        self.job=self.store.create_job('agent',{})
+
+    def test_python_output_overrides_turkish_windows_codepage(self):
+        import os,sys
+        with patch.dict(os.environ,{'PYTHONIOENCODING':'cp1254','PYTHONUTF8':'0'}):
+            result=self.runtime.run_process(self.job,[sys.executable,'-c','print("FRIDAY hazır")'],self.root)
+            self.assertEqual(os.environ['PYTHONIOENCODING'],'cp1254')
+            self.assertEqual(os.environ['PYTHONUTF8'],'0')
+        self.assertEqual(result['returncode'],0)
+        self.assertEqual(result['output'].strip(),'FRIDAY hazır')
+        self.assertNotIn('\ufffd',result['output'])
+
+    def test_python_stdin_and_stderr_use_the_same_utf8_encoding(self):
+        import os,sys
+        with patch.dict(os.environ,{'PYTHONIOENCODING':'cp1254','PYTHONUTF8':'0'}):
+            result=self.runtime.run_process(self.job,[sys.executable,'-c','import sys; print(input(),file=sys.stderr)'],self.root,stdin='ışık, öğün, İĞÜŞ\n')
+        self.assertEqual(result['returncode'],0)
+        self.assertEqual(result['output'].strip(),'ışık, öğün, İĞÜŞ')
+
+    def test_failed_python_command_keeps_its_real_exit_code(self):
+        import os,sys
+        with patch.dict(os.environ,{'PYTHONIOENCODING':'cp1254'}):
+            result=self.runtime.run_process(self.job,[sys.executable,'-c','import sys; print("çalıştırma hatası",file=sys.stderr); sys.exit(2)'],self.root)
+        self.assertEqual(result['returncode'],2)
+        self.assertIn('çalıştırma hatası',result['output'])
+
+    def test_bounded_utf8_tail_does_not_create_a_replacement_character(self):
+        import os,sys
+        with patch.dict(os.environ,{'PYTHONIOENCODING':'utf-8'}):
+            result=self.runtime.run_process(self.job,[sys.executable,'-c','print(chr(0x20ac)*9000)'],self.root)
+        self.assertEqual(result['returncode'],0)
+        self.assertNotIn('\ufffd',result['output'])
+        self.assertLessEqual(len(result['output'].encode('utf-8')),24000)
+        self.assertTrue(result['output'].strip().endswith('€'))
+
+    def test_command_alias_uses_sibling_console_python_without_changing_request(self):
+        from integrations.workspace.engine.tools import run_tool
+        import sys
+        gui=self.root/'pythonw.exe';gui.touch()
+        console=self.root/'python.exe';console.touch()
+        runtime=Mock();runtime.store.project.return_value=self.root;runtime.permission.return_value=True
+        args={'argv':['python','hello.py']}
+        with patch.object(sys,'executable',str(gui)),patch.object(sys,'frozen',False,create=True):
+            run_tool(runtime,{'id':'fixture','payload':{'project_id':'project'}},'run_command',args)
+        self.assertEqual(runtime.run_process.call_args.args[1],[str(console),'hello.py'])
+        self.assertEqual(args['argv'],['python','hello.py'])
+
+    def test_pythonw_is_preserved_if_console_sibling_is_absent(self):
+        from integrations.workspace.engine.tools import run_tool
+        import sys
+        gui=self.root/'pythonw.exe';gui.touch()
+        runtime=Mock();runtime.store.project.return_value=self.root;runtime.permission.return_value=True
+        with patch.object(sys,'executable',str(gui)),patch.object(sys,'frozen',False,create=True):
+            run_tool(runtime,{'id':'fixture','payload':{'project_id':'project'}},'run_command',{'argv':['python','hello.py']})
+        self.assertEqual(runtime.run_process.call_args.args[1][0],str(gui))
+
+    def test_command_requires_an_argument_array_before_starting_a_process(self):
+        from integrations.workspace.engine.tools import run_tool
+        runtime=Mock();runtime.permission.return_value=True
+        for value in ('python hello.py',{'program':'python'},None,[],['python',3]):
+            with self.subTest(value=value),self.assertRaises(ValueError):
+                run_tool(runtime,{'id':'fixture','payload':{'project_id':'project'}},'run_command',{'argv':value})
+        runtime.run_process.assert_not_called()
+
+
 class NativeToolBridge(unittest.TestCase):
     def test_enabled_tool_requires_permission_and_uses_same_registry(self):
         from core.workspace_tools import run

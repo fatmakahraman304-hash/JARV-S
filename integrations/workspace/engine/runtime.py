@@ -137,8 +137,12 @@ class Runtime:
         # A file keeps verbose compiler output from blocking a pipe or exhausting RAM.
         log = self.store.root / (job_id + '.process.log')
         with log.open('wb') as output:
-            kwargs = {'start_new_session': True} if os.name != 'nt' else {'creationflags': subprocess.CREATE_NEW_PROCESS_GROUP}
-            process = subprocess.Popen(arguments, cwd=cwd, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, **kwargs)
+            kwargs = {'start_new_session': True} if os.name != 'nt' else {'creationflags': subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
+            # The captured log is decoded as UTF-8 below. Python children must
+            # use the same encoding, including when FRIDAY starts via pythonw
+            # on a Turkish Windows locale. Do not mutate the parent's env.
+            env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
+            process = subprocess.Popen(arguments, cwd=cwd, env=env, stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, **kwargs)
             try:
                 if stdin is not None:
                     process.stdin.write(stdin.encode())
@@ -160,8 +164,14 @@ class Runtime:
                 process.wait(timeout=10)
                 raise
         with log.open('rb') as output:
-            output.seek(max(0, log.stat().st_size - 24000))
-            text = output.read().decode('utf-8', 'replace')
+            offset = max(0, log.stat().st_size - 24000)
+            output.seek(offset)
+            raw = output.read()
+            if offset:
+                # The bounded tail may begin inside one UTF-8 character.
+                while raw and raw[0] & 0xC0 == 0x80:
+                    raw = raw[1:]
+            text = raw.decode('utf-8', 'replace')
         self.store.event(job_id, f'Çıkış kodu {process.returncode}\n{text}')
         return {'returncode': process.returncode, 'output': text}
 
