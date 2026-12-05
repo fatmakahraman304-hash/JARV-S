@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from contextlib import nullcontext
 ROLES={'general':'Genel asistan','coding':'Kodlama','research':'Araştırma','fast':'Hızlı işler','vision':'Görsel analiz','review':'Hakem ve kalite'}
 _lock=threading.Lock()
 _active={}
@@ -93,11 +94,14 @@ def message(messages,tools=None,role='general',provider=''):
     decls=[t['function'] for t in tools or []]
     vision=any(isinstance(m.get('content'),list) and any(p.get('type')=='image_url' for p in m['content']) for m in messages)
     routes=candidates(role,provider,vision,bool(tools))
+    local_ids={p['id'] for p in providers() if p.get('local')}
     if not routes: raise ValueError('Bu görev için uygun model yapılandırılmamış. FRIDAY Motor ve Sağlayıcılar ayarlarını kontrol et.')
     for pid in routes:
         started=time.monotonic();status='error'
         with _lock: _active[pid]=_active.get(pid,0)+1
         try:
+            from core.workspace_resources import check_cancelled
+            check_cancelled()
             if pid=='gemini':
                 tier=gemini.FAST if role=='fast' else gemini.SMART;reply=None
                 for model in gemini.usable_rungs([m for m in gemini._LADDERS[tier] if m!=gemini.LIVE and not m.startswith('prov:')]):
@@ -110,14 +114,19 @@ def message(messages,tools=None,role='general',provider=''):
                 cfg=dict(get_provider_config(pid),aether_role='coding' if role=='coding' else 'research' if role in ('research','review') else 'fast')
                 llm=registry.build(pid,cfg);caps=getattr(llm,'caps',{})
                 if tools and (not caps.get('tools') or (type(caps.get('max_tools')) is int and len(tools)>caps['max_tools'])): raise ValueError('Araç kapasitesi yetersiz')
-                text,calls=llm.complete(clean_messages(messages),tools=tools or None,timeout=120)
+                from core.workspace_resources import gpu_slot
+                with (gpu_slot(timeout=120) if pid in local_ids else nullcontext()):
+                    text,calls=llm.complete(clean_messages(messages),tools=tools or None,timeout=120)
                 reply={'text':text or '', 'calls':[{'id':c.id,'name':c.name,'args':c.args or {},'sig':''} for c in calls or []]}
             if not reply.get('text') and not reply.get('calls'): raise ValueError('Boş model yanıtı')
             result={'role':'assistant','content':reply.get('text') or '', 'friday_route':pid}
             if reply.get('calls'):
                 result['tool_calls']=[{'id':c['id'],'type':'function','friday_signature':c.get('sig',''), 'function':{'name':c['name'],'arguments':json.dumps(c.get('args') or {},ensure_ascii=False)}} for c in reply['calls']]
             status='success';return result
-        except Exception: continue
+        except Exception:
+            from core.workspace_resources import check_cancelled
+            check_cancelled()
+            continue
         finally:
             with _lock:
                 _active[pid]-=1

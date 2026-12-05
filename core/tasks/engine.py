@@ -342,6 +342,10 @@ class TaskEngine:
                     continue
                 if t.get('workspace') and t['workspace']['name'] not in self._workspace_handlers:
                     continue
+                if t.get('workspace'):
+                    from core.tasks.workspaces import resource_busy
+                    if resource_busy(self,t):
+                        continue
                 self._flags[t["id"]] = {"cancel": False, "finish": bool(t.get("wrap_up")), "halt": False}
                 th = threading.Thread(target=self._work, args=(t["id"],), daemon=True,
                                       name=f"task-{t['id']}")

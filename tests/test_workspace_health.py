@@ -90,10 +90,10 @@ class WorkspaceHealth(unittest.TestCase):
         good = runtime.store.create_job('agent', {'prompt': 'good'})
         import threading
         runtime.stopping.clear()
-        def queue(engine, name, reference, title):
+        def queue(engine, name, reference, title, **kwargs):
             if reference == bad:
                 raise OSError('fixture queue failure')
-            return enqueue(engine, name, reference, title)
+            return enqueue(engine, name, reference, title, **kwargs)
         with patch('core.tasks.workspaces.enqueue', side_effect=queue), self.assertLogs('core.workspace_service', level='WARNING'):
             runtime.worker = threading.Thread(target=runtime.work, daemon=True)
             runtime.worker.start()

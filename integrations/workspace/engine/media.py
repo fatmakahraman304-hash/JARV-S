@@ -19,6 +19,12 @@ def output_path(store, name):
 
 
 def comfy(runtime, job, template, prompt, engine='comfy'):
+    from core.workspace_resources import gpu_slot
+    with gpu_slot(lambda: runtime.check(job['id'])):
+        return _comfy(runtime, job, template, prompt, engine)
+
+
+def _comfy(runtime, job, template, prompt, engine='comfy'):
     runtime.phase(job['id'], 'execute')
     store = runtime.store
     config = store.setting('engines', {})

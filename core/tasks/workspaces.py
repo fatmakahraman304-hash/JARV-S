@@ -5,13 +5,26 @@ def register(engine,name,handler):
         engine._wake.set()
 
 
-def enqueue(engine,name,reference,title):
+def enqueue(engine,name,reference,title,resource_group=None):
     with engine._lock:
         for task in engine.store.all():
             spec=task.get('workspace') or {}
             names={'workspace','umay'} if name=='workspace' else {name}
-            if spec.get('name') in names and spec.get('reference')==reference:return task
-        return engine.start(title,deliver='silent',origin='workspace',extra={'workspace':{'name':name,'reference':reference}})
+            if spec.get('name') in names and spec.get('reference')==reference:
+                if resource_group and not spec.get('resource_group') and task['status'] in ('queued','scheduled','waiting_quota'):
+                    engine.store.update(task['id'],workspace=dict(spec,resource_group=resource_group))
+                    return engine.store.get(task['id'])
+                return task
+        spec={'name':name,'reference':reference}
+        if resource_group:spec['resource_group']=resource_group
+        return engine.start(title,deliver='silent',origin='workspace',extra={'workspace':spec})
+
+
+def resource_busy(engine,task):
+    group=(task.get('workspace') or {}).get('resource_group')
+    if not group:return False
+    return any(worker.is_alive() and ((engine.store.get(identifier) or {}).get('workspace') or {}).get('resource_group')==group
+               for identifier,worker in engine._workers.items())
 
 
 def run(engine,task,flags):

@@ -91,7 +91,8 @@ def snapshot(controller):
     health['task_scheduler_alive'] = bool(scheduler and scheduler.is_alive())
     if not health['task_scheduler_alive'] and health['state'] != 'stopped':
         health['state'] = 'degraded'
-    return {'checked_at': time.time(), 'runtime': health, 'components': components,
+    from core.workspace_resources import policy
+    return {'checked_at': time.time(), 'runtime': health, 'components': components, 'resource_policy': policy(),
             'configured': sum(c['state'] == 'configured' for c in components),
             'total': len(components), 'live_verified': False,
             'notice': 'Bu kontrol kurulum ve çalışan kuyruk durumunu gösterir. Canlı servis, hesap, donanım ve kesintisiz çalışma kabulü değildir.'}

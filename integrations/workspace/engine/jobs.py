@@ -184,6 +184,12 @@ def upload(runtime, job):
 
 
 def execute_job(runtime, job):
+    from core.workspace_resources import job_scope
+    with job_scope(runtime, job):
+        return _execute_job(runtime, job)
+
+
+def _execute_job(runtime, job):
     if job['kind']=='friday_tool':
         from core.workspace_tools import run
         data=job['payload']
@@ -329,7 +335,9 @@ def execute_job(runtime, job):
             raise ValueError('LoRA eğitimi için kaynak ZIP sürümünü Python ile başlat.')
         if not runtime.permission(job['id'], 'train_adapter', {'model': data['base_model'], 'examples': len(examples), 'epochs': data.get('epochs', 1)}):
             return {'denied': True}
-        result = runtime.run_process(job['id'], [sys.executable, str(script), str(config_path)], store.root, 86400)
+        from core.workspace_resources import gpu_slot
+        with gpu_slot(lambda: runtime.check(job['id'])):
+            result = runtime.run_process(job['id'], [sys.executable, str(script), str(config_path)], store.root, 86400)
         if result['returncode']:
             raise ValueError(result['output'])
         archive = output_path(store, job['id'] + '-lora.zip')
