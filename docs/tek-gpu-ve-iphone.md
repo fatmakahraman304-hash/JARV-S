@@ -66,6 +66,10 @@ temizlenir; kullanıcı bu sırada yeni metin yazdıysa yeni taslak korunur.
 taslak için kalıcı saklama garantisi yoktur. Onaylanmış bekleyen komut kaydı
 mevcut yerel saklama mekanizmasını kullanır ve etkili komut otomatik
 tekrarlanmaz. Son kontrol zamanı eski sonucu güncel sonuçtan ayırır.
+Panel kenarları tarayıcının bildirdiği ekran çentiği ve alt hareket alanı
+boşluklarını kullanır; giriş alanlarının yazı boyutu 16 pikseldir. Düzen testleri
+390×844, 430×932 ve yatay karşılıklarında çalışır; gerçek ekran çentiği ve
+Safari klavyesi yine cihazda kabul edilmelidir.
 
 ## Kabul senaryoları
 

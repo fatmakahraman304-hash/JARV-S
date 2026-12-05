@@ -55,7 +55,7 @@ class PhoneCommandCenter(unittest.TestCase):
                 self.wait(lambda:self.js(view,"typeof window.FridayCommandCenter!=='undefined'"))
                 self.js(view,"localStorage.removeItem('friday.command.pending');document.querySelector('#m-workspace').click()")
                 self.wait(lambda:self.js(view,"!!document.querySelector('#fc-task')&&!document.querySelector('#fc-task button').disabled"))
-                for width,height in ((390,844),(844,390)):
+                for width,height in ((390,844),(844,390),(430,932),(932,430)):
                     view.resize(width,height);self.app.processEvents()
                     self.assertLessEqual(self.js(view,'document.documentElement.scrollWidth'),width+1)
                     self.assertLessEqual(self.js(view,"document.querySelector('#friday-command-center').getBoundingClientRect().right"),width)
