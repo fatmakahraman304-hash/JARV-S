@@ -1,4 +1,4 @@
-"""FRIDAY is procedural cyan 3D, with a selectable feminine hologram."""
+"""FRIDAY has a procedural Atelier aperture and a selectable hologram."""
 import os
 import unittest
 from pathlib import Path
@@ -14,12 +14,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class AetherVisuals(unittest.TestCase):
-    def test_reactor_is_animated_cyan_geometry_not_an_embedded_picture(self):
+    def test_aperture_uses_warm_theme_and_procedural_geometry(self):
         from gui.reactor import Reactor3D, _energy_palette
         from gui.theme import C
         _, gold, orange, _ = _energy_palette(QColor(C.PRI), QColor(C.PRI_DIM), QColor(C.WHITE), False)
-        self.assertGreater(orange.blue(), orange.red())
-        self.assertGreater(gold.blue(), 200)
+        self.assertGreater(QColor(C.PRI).red(), QColor(C.PRI).blue())
+        self.assertGreater(QColor(C.TEXT).lightness(), QColor(C.BG).lightness())
         p = (ROOT / "gui" / "reactor.py").read_text(encoding="utf8")
         self.assertNotIn("QPixmap", p)
         self.assertNotIn("aether-core.webp", p)
@@ -41,8 +41,8 @@ class AetherVisuals(unittest.TestCase):
         desktop = (ROOT / "dashboard/static/reactor.js").read_text(encoding="utf8")
         web = (ROOT / "web/reactor.js").read_text(encoding="utf8")
         self.assertEqual(web, desktop)
-        for part in ("icosphere(", "const rays = []", "const arcs = []",
-                     "const shell = []", "FridayReactor"):
+        for part in ("prefers-reduced-motion", "api.paused", "api.level",
+                     "ctx.stroke()", "FridayReactor"):
             self.assertIn(part, web)
         self.assertNotIn("new Image(", web)
         self.assertNotIn("aether-core.webp", web)

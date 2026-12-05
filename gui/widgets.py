@@ -1092,7 +1092,7 @@ class IconButton(QPushButton):
             col = qcol(C.TEXT_DIM)
         hot = self.underMouse() or self.isDown()
         on = self.isChecked()
-        rad = H / 2.0
+        rad = 12.0
         rect = QRectF(0.5, 0.5, W - 1, H - 1)
         if on or hot:
             glow = QRadialGradient(W / 2, H / 2, max(W, H) * 0.75)
@@ -1129,24 +1129,11 @@ class ArcLogo(QWidget):
         if not p.isActive():
             return
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        cx = cy = 17
-        g = QRadialGradient(cx, cy, 16)
-        g.setColorAt(0, with_alpha(C.PRI, 0.55))
-        g.setColorAt(1, with_alpha(C.PRI, 0.0))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(g))
-        p.drawEllipse(QPointF(cx, cy), 16, 16)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(qcol(C.PRI), 1.6))
-        p.drawEllipse(QPointF(cx, cy), 13, 13)
-        p.setPen(QPen(blend(C.PRI, 0.7), 2.2))
-        for i in range(10):
-            a = math.radians(i * 36 + 90)
-            p.drawLine(QLineF(cx + math.cos(a) * 7.5, cy + math.sin(a) * 7.5,
-                              cx + math.cos(a) * 10.5, cy + math.sin(a) * 10.5))
-        p.setBrush(QBrush(qcol(C.WHITE)))
-        p.setPen(QPen(qcol(C.PRI), 1))
-        p.drawEllipse(QPointF(cx, cy), 4, 4)
+        path = QPainterPath()
+        path.moveTo(17, 2);path.lineTo(32, 17);path.lineTo(17, 32);path.lineTo(2, 17);path.closeSubpath()
+        p.setBrush(Qt.BrushStyle.NoBrush);p.setPen(QPen(qcol(C.PRI), 1.2));p.drawPath(path)
+        p.setFont(px_font(19, QFont.Weight.Medium));p.setPen(qcol(C.TEXT))
+        p.drawText(QRectF(0,0,34,34),Qt.AlignmentFlag.AlignCenter,'F')
         p.end()
 
 
@@ -1242,7 +1229,7 @@ class DockBar(QWidget):
             return
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         W, H = self.width(), self.height()
-        rad = H / 2.0
+        rad = 18.0
         glow = QRadialGradient(W / 2, H * 0.9, W * 0.5)
         glow.setColorAt(0.0, with_alpha(C.PRI, 0.10))
         glow.setColorAt(1.0, with_alpha(C.PRI, 0.0))
@@ -1254,7 +1241,7 @@ class DockBar(QWidget):
         g.setColorAt(1.0, with_alpha(C.DARK, 0.92))
         p.setBrush(QBrush(g))
         edge = QLinearGradient(0, 0, 0, H)
-        edge.setColorAt(0.0, with_alpha(C.PRI, 0.55))
+        edge.setColorAt(0.0, with_alpha(C.PRI, 0.24))
         edge.setColorAt(1.0, with_alpha(C.PRI, 0.12))
         p.setPen(QPen(QBrush(edge), 1))
         p.drawRoundedRect(QRectF(0.5, 0.5, W - 1, H - 1), rad, rad)

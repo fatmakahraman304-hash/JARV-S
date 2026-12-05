@@ -253,41 +253,6 @@ class HudCanvas(QWidget):
         g.setColorAt(1.0, with_alpha(C.PRI, 0.0))
         p.fillRect(QRectF(0, 0, W, H), QBrush(g))
 
-        # dot grid, fading with distance from the centre
-        step = 34.0
-        reach = max(W, H) * 0.62
-        p.setPen(Qt.PenStyle.NoPen)
-        y = (H / 2) % step
-        while y < H:
-            x = (W / 2) % step
-            while x < W:
-                d = math.hypot(x - cx, y - cy) / reach
-                if d < 1.0:
-                    p.setBrush(QBrush(with_alpha(C.PRI, 0.16 * (1.0 - d) ** 1.6)))
-                    p.drawEllipse(QPointF(x, y), 1.05, 1.05)
-                x += step
-            y += step
-
-        # two thin orbit rings lying on the floor of the scene
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        for rr, a in ((0.46, 0.14), (0.62, 0.07)):
-            rx = min(W, H) * rr
-            p.setPen(QPen(with_alpha(C.PRI, a), 1))
-            p.drawEllipse(QPointF(cx, cy + min(W, H) * 0.30), rx, rx * 0.16)
-
-        # a few dim embers, seeded so the scene is the same on every launch
-        rnd = random.Random(57)
-        for _ in range(int(W * H / 26000)):
-            x, yy = rnd.uniform(0, W), rnd.uniform(0, H)
-            rr = rnd.uniform(1.5, 6.0)
-            gg = QRadialGradient(x, yy, rr)
-            gg.setColorAt(0.0, with_alpha(C.ACC if rnd.random() < 0.3 else C.PRI,
-                                          rnd.uniform(0.06, 0.22)))
-            gg.setColorAt(1.0, with_alpha(C.PRI, 0.0))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(gg))
-            p.drawEllipse(QPointF(x, yy), rr, rr)
-
         # vignette
         v = QRadialGradient(cx, H / 2, max(W, H) * 0.75)
         v.setColorAt(0.55, with_alpha(C.BG, 0.0))

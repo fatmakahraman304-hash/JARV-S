@@ -29,6 +29,9 @@ with patch('core.application_learning.report', return_value=''), \
      patch('memory.config_manager.save_cognitive_review_sharing', side_effect=lambda value: state.update(review=value)):
     dialog = SettingsPage(owner)
     assert dialog.show_category('Zekâ ve hafıza')
+    entries = {b.accessibleName() for b in dialog.findChildren(QPushButton)}
+    assert 'Motor ve sağlayıcılar' not in entries and 'Hafıza' not in entries
+    assert 'Çalışma Merkezi' in entries
     control = next(x for x in dialog.findChildren(Toggle) if x.accessibleName() == 'Yerel teşhis ölçümlerini modelle paylaş')
     assert not control.isChecked() and not state['sharing']
     control.click()

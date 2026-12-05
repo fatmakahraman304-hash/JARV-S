@@ -68,9 +68,16 @@ class SecondBrainUI(unittest.TestCase):
                     panel.media_permission(QUrl('https://outside.invalid'),QWebEnginePage.Feature.MediaAudioCapture)
                     question.assert_not_called()
                     self.assertEqual(permission.call_args.args[-1],QWebEnginePage.PermissionPolicy.PermissionDeniedByUser)
-                self.assertEqual(self.js(panel,"getComputedStyle(document.body).backgroundColor"),'rgb(6, 11, 22)')
+                from gui.theme import C
+                from PyQt6.QtGui import QColor
+                color=QColor(C.BG)
+                self.assertEqual(self.js(panel,"getComputedStyle(document.body).backgroundColor"),f'rgb({color.red()}, {color.green()}, {color.blue()})')
                 self.assertGreater(self.js(panel,"document.querySelector('nav .label').getBoundingClientRect().width"),70)
                 self.assertEqual(self.js(panel,"document.querySelector('.brand>span+span').firstChild.textContent"),'FRIDAY')
+                self.assertEqual(self.js(panel,"document.querySelectorAll('.nav-section').length"),3)
+                self.assertEqual(self.js(panel,"document.querySelector('.welcome h1').textContent"),'Birlikte neye hayat verelim?')
+                preview=ROOT/'artifacts';preview.mkdir(exist_ok=True)
+                self.assertTrue(window.grab().save(str(preview/'friday-atelier-workspace.png')))
                 # Identical pages have one menu/palette destination; legacy
                 # links still reach that canonical screen.
                 destinations=self.js(panel,"Array.from(document.querySelectorAll('[data-ref-page]'),b=>b.dataset.refPage)")

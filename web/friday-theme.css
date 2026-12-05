@@ -1,88 +1,18 @@
-/* FRIDAY / shared device design tokens. No network fonts or UI behaviour. */
-:root {
-  color-scheme: dark;
-  --bg: #060b16; --bg2: #101c33;
-  --pri: #67defa; --blue: #67defa; --cyan: #b5a7ff; --acc: #b5a7ff;
-  --accent: #67defa; --adim: rgba(103,222,250,.12);
-  --hot: #f1f8ff; --text: #e8f2ff; --dim: #93aac5; --muted: #93aac5; --med: #bccfe5;
-  --line: rgba(140,184,224,.18); --line2: rgba(103,222,250,.35);
-  --border: rgba(140,184,224,.18); --card: rgba(13,28,49,.86);
-  --green: #5ef0a8; --red: #ff778c; --glow: rgba(103,222,250,.25);
-}
-html { background: var(--bg); }
-html body {
-  background: radial-gradient(ellipse at 18% 4%, rgba(103,222,250,.13), transparent 44%),
-              radial-gradient(ellipse at 88% 32%, rgba(148,128,255,.12), transparent 44%), var(--bg);
-  color: var(--text);
-  font-family: 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-}
-/* Let narrow grid tracks shrink while phone tool rows scroll internally. */
-body .app > *, body .bottom > * { min-width: 0; }
-body:not(.watch) .app { padding-top: max(20px, env(safe-area-inset-top)); gap: 16px; }
-body .top { padding: 12px 0 16px; border-bottom: 1px solid var(--line); }
-body .brand b { color: var(--hot); font-weight: 650; letter-spacing: .3em; text-shadow: 0 0 24px var(--glow); }
-body .brand small { color: var(--dim); letter-spacing: .19em; }
-body .ib, body .icon-btn { border-radius: 14px; background: rgba(18,38,62,.78); border-color: var(--line); }
-body .ib:hover, body .icon-btn:hover, body .btn:hover { border-color: var(--pri); background: rgba(103,222,250,.1); }
-body button { -webkit-tap-highlight-color: transparent; }
-body button:focus-visible, body input:focus-visible, body select:focus-visible, body a:focus-visible {
-  outline: 3px solid var(--pri); outline-offset: 3px;
-}
-body:not(.watch) .ask { background: rgba(12,27,47,.94); border-color: var(--line2); box-shadow: 0 12px 40px rgba(0,0,0,.24); padding: 8px; }
-body .ask input { color: var(--text); font-size: 16px; }
-body .ask input::placeholder { color: var(--dim); opacity: 1; }
-body .mic { background: linear-gradient(145deg, #67defa, #76a0ff); color: #071426; box-shadow: 0 0 0 6px rgba(103,222,250,.07), 0 0 30px var(--glow); }
-body .send { color: var(--pri); }
-body .chip, body .btn { border-radius: 12px; background: rgba(21,40,64,.8); color: var(--text); border-color: var(--line); }
-body:not(.watch) .reply, body .card { background: var(--card); border-color: var(--line); border-radius: 18px; box-shadow: 0 12px 32px rgba(0,0,0,.16); }
-body .reply { line-height: 1.6; }
-body .sheet, body #w-screens { background: linear-gradient(160deg, #111e34, #080f1e); color: var(--text); }
-body .sheet input, body .sheet select, body .sheet textarea, body .key-input {
-  background: #091528; color: var(--text); border: 1px solid var(--line2); border-radius: 12px;
-}
-body #st-title { color: var(--hot); letter-spacing: .02em; }
-body #st-sub { color: var(--pri); line-height: 1.6; }
-body .core { filter: drop-shadow(0 0 22px rgba(103,222,250,.09)); }
-body .note { background: rgba(103,222,250,.06); border-color: var(--line2); }
-body .card .logo { color: var(--hot); letter-spacing: .28em; }
-body .hint { color: var(--dim); }
-body #pair { background: radial-gradient(circle at 50% 35%, #12354b, var(--bg) 65%); padding: 24px; }
-body #pair h1 { color: var(--hot); }
-body #pair p { color: var(--med); }
-body #code { color: var(--pri); letter-spacing: .15em; }
-body .card { border: 1px solid var(--line); }
-body .key-input { min-height: 48px; }
-body .tools { gap: 8px; }
-body.big .app { max-width: none; }
-body.big .brand b { font-size: clamp(24px, 2.2vw, 54px); }
-body.big button:focus-visible { outline-width: 4px; outline-offset: 6px; box-shadow: 0 0 24px var(--glow); }
-body.k-tablet .reply { border-radius: 20px; }
-body.watch { background: radial-gradient(circle at 50% 40%, #0b273b, #030810 80%); }
-body.watch .mic { box-shadow: 0 0 0 1px var(--line2), 0 0 24px var(--glow); }
-body.watch .app { gap: 3px; }
-body.watch #w-screens .acts button { background: rgba(103,222,250,.09); border-color: var(--line2); }
-@media (min-width: 900px) {
-  body:not(.big):not(.watch) .app { max-width: 920px; padding-inline: 28px; }
-  body:not(.big):not(.watch) .wrap { max-width: 780px; padding-inline: 28px; }
-  body:not(.big):not(.watch) .tools { display: flex; justify-content: center; flex-wrap: wrap; }
-}
-@media (max-width: 420px) {
-  body:not(.watch) .app { padding-inline: 12px; gap: 8px; }
-  body:not(.watch) .top { gap: 6px; padding-top: 4px; }
-  body .brand b { font-size: 20px; letter-spacing: .23em; padding-left: .23em; }
-  body .brand small { font-size: 9px; letter-spacing: .13em; }
-  body .brand small::before, body .brand small::after { width: 10px; }
-  body .reply { font-size: 14px; }
-  body .card { max-width: calc(100vw - 28px); padding: 28px 22px; }
-}
-@media (max-height: 600px) and (min-width: 600px) {
-  body:not(.watch):not(.big) .core { width: min(38vh, 260px); }
-  body:not(.watch) .top { padding-block: 4px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-}
-
-#friday-watch-mark { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); color: var(--pri); font-size: 10px; letter-spacing: .25em; pointer-events: none; z-index: 2; }
-body.watch.round #friday-watch-mark { top: 10vw; }
+/* FRIDAY Atelier — one visual language for every device. Local system fonts. */
+:root{color-scheme:dark;--bg:#101112;--bg2:#191a1c;--panel:#191a1c;--panel2:#242527;--pri:#d8bd91;--pri-dim:#b4a07f;--blue:#d8bd91;--cyan:#b7c8bc;--acc:#b7c8bc;--accent:#d8bd91;--adim:#302a22;--hot:#fffaf1;--text:#f2ede5;--dim:#b2ada5;--muted:#b2ada5;--med:#d1cbc2;--line:#353638;--line2:#686258;--border:#353638;--card:#191a1c;--green:#a4ccb0;--red:#ee9690;--glow:rgba(216,189,145,.12)}
+html{background:var(--bg)}html body{background:radial-gradient(ellipse at 70% 8%,#28231e 0,transparent 55%),var(--bg);color:var(--text);font-family:'Segoe UI Variable','Segoe UI',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body .app>*,body .bottom>*{min-width:0}body:not(.watch) .app{padding:max(22px,env(safe-area-inset-top)) 24px max(16px,env(safe-area-inset-bottom));gap:16px;max-width:760px}
+body .top{padding:10px 0 18px;border-bottom:1px solid var(--line);gap:12px}body .brand{text-align:left}body .brand b{color:var(--hot);font-size:24px;font-weight:600;letter-spacing:.13em;padding-left:0;text-shadow:none}body .brand small{letter-spacing:.08em;color:var(--dim);font-size:10px}body .brand small:before,body .brand small:after{display:none}
+body .ib,body .icon-btn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:13px}body :is(button,input,select,a):focus-visible{outline:2px solid var(--pri);outline-offset:4px}body button{-webkit-tap-highlight-color:transparent;transition:background .18s,border-color .18s,transform .18s}body button:active{transform:translateY(1px)}
+body .main{gap:10px}body .core{width:min(72vw,36vh,340px);filter:none}body #st-title{font-size:clamp(23px,3vw,38px);font-weight:500;letter-spacing:-.04em;color:var(--hot)}body #st-sub{color:var(--dim);line-height:1.6;font-size:13px;max-width:52ch}
+body:not(.watch) .ask{background:var(--panel);border:1px solid var(--line2);border-radius:20px;padding:8px;box-shadow:0 12px 40px #0003}body .ask input{color:var(--text);font:16px/1.5 inherit}body .ask input::placeholder{color:var(--dim)}body .mic,body #mic-btn{background:var(--pri);color:var(--bg);border:0;border-radius:13px;box-shadow:none}body .mic.live{background:var(--green);box-shadow:0 0 0 5px #a4ccb01a}body .send,body #send-btn{background:transparent;color:var(--pri);border-color:transparent;box-shadow:none}
+body .chip,body .btn{border-radius:10px;background:var(--panel);color:var(--text);border-color:var(--line);font-size:12px}body .tools{gap:8px}body .chip:hover,body .ib:hover{background:var(--panel2);border-color:var(--line2)}body .reply{font-size:15px;line-height:1.7;border-left:2px solid var(--pri)}body:not(.watch) .reply,body .card{background:var(--card);border-color:var(--line);border-radius:16px;box-shadow:none}
+body .sheet,body .drawer,body #w-screens{background:var(--bg);color:var(--text)}body .sheet{border-left:1px solid var(--line)}body .sheet :is(input,select,textarea),body .key-input{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;min-height:44px;font-size:16px}body .sheet h2{font-weight:500;letter-spacing:-.03em}body .card .logo{color:var(--text);letter-spacing:.12em}body .hint,body .enc{color:var(--dim)}body .note{background:var(--panel);border-color:var(--line)}body #pair{background:var(--bg);padding:24px}body #pair h1{color:var(--hot);letter-spacing:.08em}body #pair p{color:var(--med)}body #code{color:var(--pri)}
+html body #friday-command-center{background:var(--bg);border-color:var(--line);border-radius:20px;box-shadow:0 32px 120px #0009;padding:26px}html body #friday-command-center h2{font-weight:500;letter-spacing:-.03em}html body #friday-command-center h3{font-size:17px;font-weight:550}html body #friday-command-center :is(article,form){background:var(--panel);border-color:var(--line);border-radius:14px}html body #friday-command-center .fc-head{padding-bottom:18px;border-bottom:1px solid var(--line)}html body #friday-command-center .fc-tabs{gap:4px;padding-block:6px}html body #friday-command-center .fc-tabs button{border-color:transparent;background:transparent;color:var(--dim);font-size:13px}html body #friday-command-center .fc-tabs .active{background:var(--panel2);color:var(--pri)}html body #friday-command-center .fc-primary{background:var(--pri);color:var(--bg)}html body #friday-command-center .fc-note{color:var(--dim)}
+body .reactor{filter:none;max-width:390px}body .wrap{padding-inline:24px}body.big .app{max-width:none}body.big .brand b{font-size:clamp(24px,2.4vw,48px)}body.big .core{width:min(42vw,52vh)}body.big #st-title{font-size:clamp(28px,3vw,56px)}body.big button:focus-visible{outline-width:4px;outline-offset:6px}body.big .side .card{padding:24px;border:1px solid var(--line)}
+html body.watch{background:#101112}html body.watch .app{gap:3px}html body.watch .brand b{font-size:14px;letter-spacing:.12em}html body.watch .brand small{display:none}html body.watch .top{padding:2px;border:0}html body.watch .mic{box-shadow:none;border-radius:50%;background:var(--pri)}html body.watch #w-screens{background:var(--bg)}html body.watch #w-screens .acts button{background:var(--panel);border-color:var(--line2)}#friday-watch-mark{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);color:var(--pri);font-size:10px;letter-spacing:.2em;pointer-events:none;z-index:2}body.watch.round #friday-watch-mark{top:10vw}
+@media(min-width:1000px){body:not(.big):not(.watch) .app{max-width:1000px;padding-inline:48px}body:not(.big):not(.watch) .tools{display:flex;justify-content:center;flex-wrap:wrap}body:not(.big):not(.watch) .main{gap:16px}}
+@media(max-width:420px){body:not(.watch) .app{padding-inline:16px;gap:10px}body .brand b{font-size:20px}body .reply{font-size:14px}body .card{max-width:calc(100vw - 24px);padding:24px 20px}html body #friday-command-center{padding:16px;border-radius:14px}body #st-title{font-size:26px}}
+@media(max-height:600px) and (min-width:600px){body:not(.watch) .core{width:min(30vh,220px)}body:not(.watch) .app{gap:6px}body:not(.watch) .top{padding-block:4px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+html body .btn.pri,html body .btn.on{background:var(--pri);color:var(--bg);border-color:var(--pri);box-shadow:none}html body .sheet{width:min(760px,calc(100% - 24px));left:50%;right:auto;transform:translateX(-50%);bottom:max(12px,env(safe-area-inset-bottom));max-height:calc(100dvh - 40px);padding:26px;border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 100px #0008}html body .sheet h2{font-size:20px;letter-spacing:-.02em}html body.watch .sheet{width:100%;left:0;transform:none;bottom:0;max-height:100dvh;padding:18px;border-radius:14px}html body .brand b{letter-spacing:.13em;text-shadow:none}html body .brand small{letter-spacing:.06em}

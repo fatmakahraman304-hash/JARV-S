@@ -158,6 +158,10 @@ def qt_preview(output):
             assert window.windowTitle() == 'FRIDAY'
             output.mkdir(parents=True, exist_ok=True)
             assert window.grab().save(str(output / 'desktop-qt.png'))
+            window._open_settings_page()
+            app.processEvents()
+            assert window._settings_page.grab().save(str(output / 'desktop-settings.png'))
+            window._settings_page.close()
         finally:
             window.close()
             app.processEvents()
