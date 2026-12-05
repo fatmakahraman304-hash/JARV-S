@@ -1,23 +1,7 @@
-"""gui/reactor.py — the reactor core: the FRIDAY cyan orbital energy sphere.
+"""State-driven Atelier aperture rendered locally with QPainter.
 
-A small white-hot core sits inside a geodesic wireframe sphere. Straight light
-rays shoot out of the core in three dimensions, a handful of thick arc
-segments orbit around it on tilted planes, and bands of particles swirl round
-the whole thing like a small galaxy. Everything is projected from real 3-D
-points through a perspective camera, so the far side is dimmer and smaller.
-
-Sharpness: everything sharp is drawn straight onto the widget at the screen's
-native resolution, so a 4K display gets 4K detail and line widths scale with
-the size of the core. Glow: only the bright parts (the core, the rays and the
-arcs) are drawn again, thick and soft, into a small offscreen image. That
-image is shrunk once more for a wider blur and both are added back under the
-sharp drawing. That is far cheaper than blurring a full-resolution frame.
-
-Software QPainter only: no GPU, no new dependency. Everything that moves means
-something: the spin rate is the assistant's state, and the core, the rays, the
-arcs and the particles brighten and grow with the real audio level. The
-palette is an electric cyan/ice-blue glow; muted uses the muted colour handed in
-by the HUD. No downloaded pictures or image assets are involved.
+The public motion and geometry helpers remain available to existing consumers.
+The active visual is a quiet set of silk contours with no downloaded assets.
 """
 from __future__ import annotations
 
@@ -313,121 +297,44 @@ class Reactor3D:
     def paint(self, p: QPainter, cx: float, cy: float, r: float, main: QColor, acc: QColor,
               white: QColor, amp: float, live: bool, name: str = "",
               muted: bool = False) -> None:
+        """Quiet silk aperture; motion still follows actual state and audio."""
+        from PyQt6.QtGui import QPainterPath
+        from gui.style import px_font
         amp = 0.0 if muted else max(0.0, min(1.0, amp))
-        pal = _energy_palette(main, acc, white, muted)
-        dim = min(.50, self._energy) if muted else self._energy
-        hot, gold, orange, ember = pal
-        spin, t = self.spin, self.t
-        energy = min(1.0, 0.80 + 0.35 * amp + (0.05 if live else 0.0))
-        box = QRectF(cx - r * 1.9, cy - r * 1.9, r * 3.8, r * 3.8)
-
-        arcs = self._arc_segments(self._arc_paths(cx, cy, r, spin, amp))
-        tips3d, flick = self._ray_tips(spin, amp)
-        rays = (self._project(tips3d, cx, cy, r), flick)
-        glow, wide = self._draw_glow(cx, cy, r, box, pal, amp, dim, arcs, rays)
-
+        dim = min(.35, self._energy) if muted else self._energy
+        size = max(8, round(r * 2))
+        if self._glow is None or self._glow.width() != size:
+            self._glow = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+        self._glow.fill(Qt.GlobalColor.transparent)
+        glow = QPainter(self._glow)
+        halo = QRadialGradient(size / 2, size / 2, size / 2)
+        halo.setColorAt(0, _with_alpha(main, .14 * dim))
+        halo.setColorAt(1, _with_alpha(main, 0))
+        glow.fillRect(self._glow.rect(), QBrush(halo)); glow.end()
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-
-        # 1. glow underneath everything
-        p.setOpacity(0.70 + 0.20 * amp)
-        p.drawImage(box, wide)
-        p.setOpacity(0.50 + 0.20 * amp)
-        p.drawImage(box, glow)
-        p.setOpacity(1.0)
-
-        R_mesh = _ry(spin * 0.5) @ _rx(spin * 0.17)
-
-        # 2. particles: the swirling bands, the loose shell, the dust
-        px = max(1.2, r * 0.0105)
-        for i, pts in enumerate(self._bands):
-            v = R_mesh @ _rz(spin * self._band_spd[i]) @ pts
-            X, Y, Z, _ = self._project(v, cx, cy, r)
-            tw = 0.45 + 0.55 * np.sin(self._band_ph[i] + t * 2.6) ** 2
-            alpha = np.clip((0.30 + 0.70 * (Z + 1.3) / 2.6) * tw * dim * energy, 0, 1)
-            self._points(p, X, Y, alpha, gold if i % 2 else orange, px)
-        v = R_mesh @ self._shell
-        X, Y, Z, _ = self._project(v, cx, cy, r)
-        tw = 0.40 + 0.60 * np.sin(self._shell_ph + t * 3.1) ** 2
-        alpha = np.clip((0.15 + 0.85 * (Z + 1.0) / 2.0) * tw * dim * energy, 0, 1)
-        self._points(p, X, Y, alpha, orange, px * 0.9)
-        v = _ry(spin * 0.2) @ self._dust
-        X, Y, Z, _ = self._project(v, cx, cy, r)
-        alpha = np.clip((0.25 + 0.45 * np.sin(self._dust_ph + t * 1.7) ** 2) * dim, 0, 1)
-        self._points(p, X, Y, alpha, gold, px * 0.8, levels=3)
-
-        # 3. geodesic wireframe, dimmer at the back
-        v = R_mesh @ self._mesh_v
-        X, Y, Z, _ = self._project(v, cx, cy, r)
-        e0, e1 = self._mesh_indices
-        zm = (Z[e0] + Z[e1]) / (2 * _MESH_R)
-        lv = np.clip(((zm + 1.0) * 1.5).astype(np.int8), 0, 2).tolist()
-        x0, y0, x1, y1 = X[e0].tolist(), Y[e0].tolist(), X[e1].tolist(), Y[e1].tolist()
-        buckets = ([], [], [])
-        for k, lvl in enumerate(lv):
-            buckets[lvl].append(QLineF(x0[k], y0[k], x1[k], y1[k]))
-        lw = max(0.9, r * 0.0050)
-        for k, lines in enumerate(buckets):
-            p.setPen(QPen(_with_alpha(orange, (0.32, 0.58, 0.90)[k] * dim * energy), lw))
-            p.drawLines(lines)
-
-        # 4. rays: straight, bright near the core, fading only near the tip
-        (tx, ty, tz, _), flick = rays
-        for i in range(_N_RAYS):
-            x1r, y1r = float(tx[i]), float(ty[i])
-            g = QLinearGradient(cx, cy, x1r, y1r)
-            a = dim * float(flick[i]) * 0.85
-            g.setColorAt(0.0, _with_alpha(hot, a))
-            g.setColorAt(0.15, _with_alpha(gold, 0.95 * a))
-            g.setColorAt(0.45, _with_alpha(orange, 0.90 * a))
-            g.setColorAt(0.85, _with_alpha(ember, 0.70 * a))
-            g.setColorAt(1.0, _with_alpha(ember, 0.0))
-            pen = QPen(QBrush(g), max(1.0, r * 0.0095 * self._ray_w[i] * (1.0 + 0.4 * amp)))
-            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-            p.setPen(pen)
-            p.drawLine(QLineF(cx, cy, x1r, y1r))
-
-        # 5. thick arc segments: a cyan body with an ice-white line down the middle
-        for _all, back, front, aw in arcs:
-            for lines, k in ((back, 0.55), (front, 1.0)):
-                if not lines:
-                    continue
-                for col, wmul, a in ((orange, 1.0, 0.90), (gold, 0.30, 0.70)):
-                    pen = QPen(_with_alpha(col, a * k * dim * energy), max(1.5, r * aw * wmul))
-                    pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-                    p.setPen(pen)
-                    p.drawLines(lines)
-
-        # 6. the core: a solid white-hot ball with a crisp edge
+        p.drawImage(QRectF(cx-r, cy-r, r*2, r*2), self._glow)
+        for band in range(7):
+            path = QPainterPath()
+            for i in range(145):
+                a = i * math.tau / 144
+                ripple = math.sin(a * 3 + self.spin * .55 + band * .3)
+                radius = r * (.64 + band * .042 + (.025 + amp * .055) * ripple)
+                x = cx + math.cos(a) * radius
+                y = cy + math.sin(a) * radius * (.86 + .07 * math.sin(self.spin * .2 + band * .18))
+                if i: path.lineTo(x, y)
+                else: path.moveTo(x, y)
+            col = main if band % 2 else white
+            p.setPen(QPen(_with_alpha(col, (.15 + band * .075) * dim), max(.8, r*.006)))
+            p.setBrush(Qt.BrushStyle.NoBrush); p.drawPath(path)
         p.setPen(Qt.PenStyle.NoPen)
-        cr = r * _CORE_R * (1.0 + 0.45 * amp)
-        g = QRadialGradient(cx, cy, cr * 1.6)
-        g.setColorAt(0.0, _with_alpha(hot, 1.0 * dim))
-        g.setColorAt(0.45, _with_alpha(hot, 1.0 * dim))
-        g.setColorAt(0.62, _with_alpha(gold, 0.95 * dim))
-        g.setColorAt(1.0, _with_alpha(orange, 0.0))
-        p.setBrush(QBrush(g))
-        p.drawEllipse(QPointF(cx, cy), cr * 1.6, cr * 1.6)
-
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
-
-        # the name, under the sphere
+        p.setBrush(QBrush(_with_alpha(white, .95 * dim)))
+        p.drawEllipse(QPointF(cx, cy), max(2, r*.025), max(2, r*.025))
         if name:
-            fpx = max(10, int(r * 0.11))
-            spacing = max(2.0, round(r * 0.035))
-            key = (fpx, spacing)
+            key = (max(10, round(r*.11)), 1.5)
             if self._label_font_key != key:
-                f = QFont()
-                f.setFamilies(_DISPLAY)
-                f.setPixelSize(fpx)
-                f.setWeight(QFont.Weight.Light)
-                f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, spacing)
-                self._label_font = f
+                self._label_font = px_font(key[0], QFont.Weight.Medium, spacing=key[1])
                 self._label_font_key = key
-            p.setFont(self._label_font)
-            p.setPen(QPen(_with_alpha(white, 0.78 + 0.2 * min(1.0, amp * 2))))
-            p.drawText(QRectF(cx - r * 1.6, cy + r * 1.50, r * 3.2, fpx * 1.8),
-                       Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, name)
+            p.setFont(self._label_font); p.setPen(QPen(_with_alpha(white, .8)))
+            p.drawText(QRectF(cx-r*1.6, cy+r*1.22, r*3.2, r*.3), Qt.AlignmentFlag.AlignCenter, name)
         p.restore()

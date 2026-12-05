@@ -75,7 +75,7 @@ class SettingsPage(QDialog):
         root.setSpacing(22)
         top = QHBoxLayout()
         heading = QVBoxLayout()
-        brand = QLabel('FRIDAY  /  KONTROL MERKEZİ')
+        brand = QLabel('FRIDAY  /  KİŞİSEL ALANIN')
         brand.setFont(px_font(10, spacing=2))
         brand.setStyleSheet(f'color: {C.PRI};')
         heading.addWidget(brand)
@@ -136,10 +136,10 @@ class SettingsPage(QDialog):
             scroll.setWidget(body)
             self.stack.addWidget(scroll)
             return rows
-        def card(rows, title, detail):
+        def card(rows, title, detail, stacked=False):
             frame = QFrame()
             frame.setObjectName('card')
-            row = QHBoxLayout(frame)
+            row = QVBoxLayout(frame) if stacked else QHBoxLayout(frame)
             row.setContentsMargins(18, 17, 18, 17)
             row.setSpacing(18)
             text = QVBoxLayout()
@@ -208,8 +208,8 @@ class SettingsPage(QDialog):
         switch(look, 'Tam ekran', 'Arayüzü ekranın tamamında göster.', owner.isFullScreen, owner._toggle_fullscreen)
         action(look, 'Merkez görünümü', 'CORE ile animasyonlu yüz arasında geçiş yap.', owner._toggle_hud_style)
         brain = page('Zekâ ve hafıza', 'Modellerini ve asistanın hatırladıklarını yönet.')
-        action(brain, 'Motor ve sağlayıcılar', 'Yapay zekâ modelleri ve bağlantı ayarları.', owner._open_providers)
-        action(brain, 'Hafıza', 'Kaydedilmiş bilgileri görüntüle ve düzenle.', owner._open_memory_panel)
+        # Model routing and memory have one home in the full workspace.
+        action(brain, 'Çalışma Merkezi', 'Modeller, hafıza, ajanlar ve üretimlerini tek yerde yönet.', owner._open_second_brain)
         switch(brain, 'Yerel teşhis ölçümlerini modelle paylaş',
                'Varsayılan kapalıdır. Açılırsa CPU, RAM, disk ve pilin sınırlı ölçümleri '
                'yapılandırılan model sağlayıcısına gönderilebilir; donanım kimlikleri ve ağ adları gönderilmez. '
@@ -280,7 +280,7 @@ class SettingsPage(QDialog):
                         'Gmail, Google Takvim, Drive, Docs, Sheets, Notion ve 1000+ uygulama. '
                         'composio.dev’de ücretsiz hesap aç, Settings → Sessions & API Key’deki '
                         'ck_ anahtarını (ya da geliştirici panelindeki ak_ anahtarını) buraya yapıştır; '
-                        'sonra Kontrol Merkezi’nde gri bir uygulamaya tıklayarak bağla.')
+                        'sonra Kontrol Merkezi’nde gri bir uygulamaya tıklayarak bağla.', stacked=True)
         from core import composio as _composio
         key_edit = QLineEdit()
         key_edit.setEchoMode(QLineEdit.EchoMode.Password)
@@ -345,7 +345,7 @@ class SettingsPage(QDialog):
         ha_row = card(extras, 'Akıllı ev (Home Assistant)',
                       'Işıklar, klima, perde, kilit ve sensörler. Home Assistant’ta Profil → Güvenlik → '
                       'Uzun ömürlü erişim jetonu oluştur ve buraya yapıştır. Adresi boş bırakırsan '
-                      'homeassistant.local aranır.')
+                      'homeassistant.local aranır.', stacked=True)
         from plugins import smart_home as _sh
         _ha = _sh._cfg()
         ha_url = QLineEdit(str(_ha.get('url') or ''))

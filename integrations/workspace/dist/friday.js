@@ -9,6 +9,11 @@ for(const items of [nav,menuReference]){
  const unique=items.filter(item=>{const target=fridayPage(item[item.length===3?2:1]);if(seen.has(target))return false;seen.add(target);return true;});
  items.splice(0,items.length,...unique);
 }
+const fridayNavigationGroups=[['Çalışma alanın',['Sohbet','Görev Merkezi','Projeler','Kod Asistanı','Kod Arenası','Tartışma']],['Üretim stüdyosu',['YouTube','Müzik Üret','Kendi Dosyamdan','Video Üret','Ekran Kaydı','Ses Üretim','FramePack','Üretimler']],['Yönetim',['Modeller','İşlem İzleri','Hafıza','Depolama','Güvenlik','Ayarlar','Kalite Kontrol','Araçlar']]];
+drawReferenceNavigation=function(){
+ $('#nav').innerHTML=fridayNavigationGroups.map(([label,targets])=>`<div class="nav-section">${label}</div>`+targets.map(target=>{const entry=menuReference.find(item=>item[2]===target);return entry?`<button data-ref-page="${target}" aria-label="${esc(entry[1])}" title="${esc(entry[1])}" class="${page===target?'active':''}"><span>${entry[0]}</span><span class="label">${entry[1]}</span></button>`:'';}).join('')).join('');
+ document.querySelectorAll('[data-ref-page]').forEach(button=>button.onclick=()=>navigate(button.dataset.refPage));
+};
 const fridayNavigate=navigate;
 navigate=function(target){return fridayNavigate(fridayPage(target));};
 // The command palette uses the same canonical destinations as the sidebar.
@@ -60,12 +65,13 @@ arenaPage=async function(){
 const fridayRender=render;
 render=function(){
  if(page==='Modeller'){providersPage().catch(e=>toast(e.message));}else fridayRender();
- $('#connection').textContent='FRIDAY görev yönlendiricisi';
+ $('#connection').textContent='Kişisel çalışma alanın';
+ const welcome=$('.welcome');if(welcome){welcome.querySelector('.eyebrow').textContent='FİKİRLERİN İÇİN YER AÇ';welcome.querySelector('h1').textContent='Birlikte neye hayat verelim?';}
 };
 document.body.classList.add('friday-workspace');
 document.title='FRIDAY / Çalışma Merkezi';
 document.querySelector('.brand>span+span').firstChild.textContent='FRIDAY';
-document.querySelector('.brand small').textContent='FRIDAY ÇALIŞMA ALANI';
+document.querySelector('.brand small').textContent='KİŞİSEL ÇALIŞMA ALANIN';
 document.querySelectorAll('.download-app').forEach(e=>e.remove());
 document.querySelector('footer').innerHTML='<span>FRIDAY / Çalışma Merkezi</span><span id="foot-status">Hazır</span><span>Mevcut FRIDAY sağlayıcıları</span>';
 render();
