@@ -119,6 +119,18 @@ class SecondBrainUI(unittest.TestCase):
                     self.js(panel,"navigate('Sağlayıcılar')")
                     self.wait(lambda:self.js(panel,"document.querySelector('#friday-routing')!==null"))
                     self.assertEqual(self.js(panel,"document.querySelectorAll('[data-friday-role]').length"),6)
+                    self.assertTrue(self.js(panel,"document.querySelector('#content').getBoundingClientRect().bottom<=innerHeight+1"))
+                    # Native mouse-wheel input must reach the actual scroll container.
+                    from PyQt6.QtCore import QPointF,QPoint
+                    from PyQt6.QtGui import QWheelEvent
+                    self.js(panel,"document.querySelector('#content').scrollTop=0")
+                    position=QPointF(200, int(panel.view.height()*.7))
+                    wheel=QWheelEvent(position,QPointF(panel.view.mapToGlobal(position.toPoint())),QPoint(),QPoint(0,-360),Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier,Qt.ScrollPhase.NoScrollPhase,False)
+                    self.app.sendEvent(panel.view.focusProxy() or panel.view,wheel)
+                    self.wait(lambda:self.js(panel,"document.querySelector('#content').scrollTop>0"))
+                    # The final model-routing control is reachable above the composer.
+                    self.js(panel,"document.querySelector('#friday-routing button').scrollIntoView({block:'end'})")
+                    self.assertTrue(self.js(panel,"(()=>{const r=document.querySelector('#friday-routing button').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1})()"))
                     self.assertLessEqual(self.js(panel,'document.documentElement.scrollWidth'),self.js(panel,'window.innerWidth')+1)
                 self.js(panel,"navigate('Tartışma')")
                 self.wait(lambda:self.js(panel,"document.querySelector('select#debate-model-a')!==null"))
