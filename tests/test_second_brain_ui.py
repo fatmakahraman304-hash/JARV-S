@@ -46,7 +46,12 @@ class SecondBrainUI(unittest.TestCase):
             window=MainWindow('');window._close_setup();window._overlay.hide();window._ready=True;window._brain_controller=controller
             window._open_providers=Mock()
             try:
-                window.resize(1366,768);window.show();window._brain_btn.click()
+                window.resize(1366,768);window.show()
+                self.wait(lambda:window._rose_home.isVisible() and window.hud.rose_dashboard)
+                self.assertIs(window._brain_btn.parent(), window._rose_rail)
+                self.assertIsNot(window._brain_btn.parent(), window._dock)
+                self.assertFalse(window._drawer_btn.isVisible())
+                window._brain_btn.click()
                 panel=window._second_brain_panel
                 self.assertIsInstance(panel,WorkspacePanel);self.assertIs(window._hud_cam_stack.currentWidget(),panel)
                 self.assertFalse(panel.isWindow());self.assertIn('FRIDAY',window._brain_btn.toolTip())
@@ -72,18 +77,24 @@ class SecondBrainUI(unittest.TestCase):
                 from PyQt6.QtGui import QColor
                 color=QColor(C.BG)
                 self.assertEqual(self.js(panel,"getComputedStyle(document.body).backgroundColor"),f'rgb({color.red()}, {color.green()}, {color.blue()})')
-                self.assertGreater(self.js(panel,"document.querySelector('nav .label').getBoundingClientRect().width"),70)
-                self.assertEqual(self.js(panel,"document.querySelector('.brand>span+span').firstChild.textContent"),'FRIDAY')
-                self.assertEqual(self.js(panel,"document.querySelectorAll('.nav-section').length"),3)
-                self.assertEqual(self.js(panel,"document.querySelector('.welcome h1').textContent"),'Birlikte neye hayat verelim?')
+                self.assertEqual(self.js(panel,"document.querySelectorAll('[data-rose-mode]').length"),5)
+                self.assertTrue(self.js(panel,"document.body.classList.contains('rose-studio')"))
+                self.assertTrue(self.js(panel,"!!document.querySelector('.welcome h1 em') && !!document.querySelector('.welcome h1 br')"))
+                for root, target in [('Sohbet','Hafıza'),('YouTube','Video Üret'),('Kod Asistanı','Kod Arenası'),('Görev Merkezi','Projeler'),('Modeller','Motorlar')]:
+                    self.js(panel, f"document.querySelector('[data-rose-mode=\"{root}\"]').click()")
+                    self.wait(lambda:self.js(panel,f"page==={target!r} || !!document.querySelector('[data-ref-page=\"{target}\"]')"))
+                    self.js(panel,f"document.querySelector('[data-ref-page=\"{target}\"]').click()")
+                    self.assertEqual(self.js(panel,'page'),target)
+                self.js(panel,"navigate('Sohbet')")
+                self.assertEqual(self.js(panel,"document.querySelectorAll('.nav-section').length"),0)
+                self.assertEqual(self.js(panel,"document.querySelector('.welcome h1').textContent"),'Fikirlerin buradaçiçek açsın.')
                 preview=ROOT/'artifacts';preview.mkdir(exist_ok=True)
-                self.assertTrue(window.grab().save(str(preview/'friday-atelier-workspace.png')))
+                self.assertTrue(window.grab().save(str(preview/'friday-rose-workspace.png')))
                 # Identical pages have one menu/palette destination; legacy
                 # links still reach that canonical screen.
                 destinations=self.js(panel,"Array.from(document.querySelectorAll('[data-ref-page]'),b=>b.dataset.refPage)")
                 self.assertEqual(len(destinations),len(set(destinations)))
                 self.assertNotIn('Ajanlar',destinations)
-                self.assertIn('Görev Merkezi',destinations)
                 self.js(panel,"navigate('Ajanlar')")
                 self.assertEqual(self.js(panel,'page'),'Görev Merkezi')
                 self.js(panel,"navigate('Sağlayıcılar')")
@@ -125,6 +136,10 @@ class SecondBrainUI(unittest.TestCase):
                 window._open_providers.assert_called_once()
                 panel.back_requested.emit();self.assertIs(window._hud_cam_stack.currentWidget(),window.hud)
                 self.assertFalse(window._brain_btn.isChecked());self.assertFalse(panel.timer.isActive())
+                window._open_workspace_page('Video Üret')
+                self.wait(lambda:self.js(panel,"page==='Video Üret'"))
+                window._rose_home_btn.click()
+                self.assertIs(window._hud_cam_stack.currentWidget(),window.hud)
             finally:
                 controller.stop();engine.close();window.close()
                 panel=window.__dict__.get('_second_brain_panel')

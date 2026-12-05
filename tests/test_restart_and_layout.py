@@ -101,8 +101,7 @@ class LayoutContractTests(unittest.TestCase):
         self.assertIn("self._fit_side_columns()", text[beginning:beginning + 200])
         fit = text[text.index("    def _fit_side_columns(self)"):
                    text.index("    def _set_card_open(self")]
-        for item in ("self._dock.setGeometry", "self._left_panel.setGeometry",
-                     "self._right_panel.setGeometry", "self._body_lay.setContentsMargins"):
+        for item in ("self._dock.setGeometry", "for card in (self._left_panel,self._right_panel):card.setGeometry", "self._body_lay.setContentsMargins"):
             self.assertIn(item, fit)
 
     def test_dock_holds_command_line_and_voice_controls(self):
@@ -119,7 +118,7 @@ class LayoutContractTests(unittest.TestCase):
         beginning = text.index("    def _build_header(self)")
         end = text.index("    def _build_update_button(self)", beginning)
         header = text[beginning:end]
-        self.assertIn("lay.addWidget(self._drawer_btn)", header)
+        self.assertIn("self._drawer_btn.hide()", header)
         for item in ("_update_btn", "_fs_btn", "ÖZELLEŞTİR", "_ctrl_btn"):
             self.assertNotIn(item, header)
         self.assertIn("grid.addWidget(self._state_chip, 0, 1", header)

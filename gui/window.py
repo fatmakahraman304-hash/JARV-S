@@ -17,7 +17,7 @@ from pathlib import Path
 import psutil
 
 from PyQt6.QtCore import (
-    QEasingCurve, QLineF, QMimeData, QObject, QParallelAnimationGroup, QPointF,
+    QEvent, QEasingCurve, QLineF, QMimeData, QObject, QParallelAnimationGroup, QPointF,
     QPoint, QPropertyAnimation, QRect, QRectF, QSize, QSizeF, Qt, QTimer,
     QUrl, pyqtSignal,
 )
@@ -156,7 +156,8 @@ class MainWindow(QMainWindow):
         _ui_color = (_cfg.get("ui_color") or "").strip()
         # "#28e0ff" was the old cyan default; a saved copy of it is not a
         # choice the user made, so it no longer overrides the FRIDAY cyan theme.
-        if _ui_color and _ui_color.lower() not in (DEFAULT_UI_COLOR, "#26d9ff", "#28e0ff", "#ff8a1c"):
+        apply_ui_accent(DEFAULT_UI_COLOR)
+        if _cfg.get("ui_design") == "rose-v2" and _ui_color:
             apply_ui_accent(_ui_color)
 
         self.setWindowTitle(self._wordmark(_display))
@@ -380,8 +381,10 @@ class MainWindow(QMainWindow):
             card.setParent(central)
         self._dock = self._build_dock()
         self._dock.setParent(central)
+        self._build_rose_navigation(central)
+        self._build_rose_home()
         self._set_card_open(self._left_panel, False)
-        self._set_card_open(self._right_panel, True)
+        self._set_card_open(self._right_panel, False)
         self._dock.show()
 
         # Quick-access drawer (floating overlay, built after central widget layout is done)
@@ -423,6 +426,7 @@ class MainWindow(QMainWindow):
         self._page_gesture_sig.connect(self._turn_book_by_gesture)
         self._gesture_finished_sig.connect(self._gesture_finished)
         self._hud_cam_stack.currentChanged.connect(self._stop_gestures_outside_book)
+        self._hud_cam_stack.currentChanged.connect(lambda _:self._fit_side_columns())
         self._scan_request_sig.connect(self._start_camera_scan)
         self._scan_result_sig.connect(self._show_camera_scan)
         self._content_sig.connect(self._show_content)
@@ -1517,7 +1521,7 @@ class MainWindow(QMainWindow):
         w.setFixedHeight(66)
         self._header = w
         grid = QGridLayout(w)
-        grid.setContentsMargins(26, 10, 26, 10)
+        grid.setContentsMargins(242, 10, 26, 10)
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(2, 1)
 
@@ -1525,15 +1529,15 @@ class MainWindow(QMainWindow):
         left_lay = QHBoxLayout(left)
         left_lay.setContentsMargins(0, 0, 0, 0)
         left_lay.setSpacing(12)
-        left_lay.addWidget(ArcLogo(left))
+        # The wordmark lives once, in the navigation rail.
         name_col = QVBoxLayout()
         name_col.setSpacing(0)
         display = self._assistant_name.upper()
-        self._title_lbl = QLabel(self._wordmark(display))
-        self._title_lbl.setFont(px_font(22, QFont.Weight.DemiBold, spacing=1.5))
+        self._title_lbl = QLabel("Senin alanın")
+        self._title_lbl.setFont(px_font(18, QFont.Weight.Medium))
         self._title_lbl.setStyleSheet(f"color: {C.WHITE}; background: transparent;")
         name_col.addWidget(self._title_lbl)
-        sub = QLabel(self._subtitle(display).upper())
+        sub = QLabel("DÜŞÜNCELERDEN YENİ OLASILIKLARA")
         sub.setFont(px_font(9, QFont.Weight.Medium, spacing=0.8))
         sub.setStyleSheet(f"color: {C.PRI_DIM}; background: transparent;")
         name_col.addWidget(sub)
@@ -1570,7 +1574,7 @@ class MainWindow(QMainWindow):
         self._drawer_btn.setCheckable(True)
         self._drawer_btn.setToolTip("Ayarlar — bir kez yapılandırılan her şey")
         self._drawer_btn.clicked.connect(self._open_settings_page)
-        lay.addWidget(self._drawer_btn)
+        self._drawer_btn.hide()  # Settings has one visible entry in the navigation rail.
 
         grid.addWidget(left, 0, 0)
         grid.addWidget(self._state_chip, 0, 1, Qt.AlignmentFlag.AlignCenter)
@@ -1702,38 +1706,76 @@ class MainWindow(QMainWindow):
     def _subtitle(display: str) -> str:
         return "Kişisel yapay zekâ asistanı"
 
+    def _build_rose_navigation(self, central):
+        """One permanent navigation rail; the composer contains only conversation controls."""
+        self._rose_rail=QFrame(central);self._rose_rail.setObjectName('roseRail')
+        self._rose_rail.setStyleSheet(f'QFrame#roseRail {{background:{C.PANEL};border-right:1px solid {C.BORDER};}}')
+        rail=QVBoxLayout(self._rose_rail);rail.setContentsMargins(18,24,18,20);rail.setSpacing(8)
+        brand=QLabel('FRIDAY');brand.setFont(px_font(24,QFont.Weight.DemiBold,spacing=2));brand.setStyleSheet(f'color:{C.WHITE};background:transparent;');rail.addWidget(brand)
+        self._rose_tag=QLabel('HER GÜN, YANINDA.');self._rose_tag.setFont(px_font(9,spacing=1));self._rose_tag.setStyleSheet(f'color:{C.PRI};background:transparent;');rail.addWidget(self._rose_tag)
+        rail.addSpacing(24)
+        home=QPushButton('Ana sayfa');home.setStyleSheet(btn_css('primary'));home.setMinimumHeight(42)
+        home.clicked.connect(lambda:self._hud_cam_stack.setCurrentWidget(self.hud));rail.addWidget(home)
+        self._rose_home_btn=home;self._rose_nav=[]
+        items=[('_brain_btn','Çalışma alanı'),('_chat_btn','Konuşmalar'),('_sys_btn','Sistem durumu'),('_cc_btn','Bağlantılar'),('_earth_btn','Dünya'),('_holo_btn','Holo masa'),('_chess_btn','Satranç')]
+        for name,label in items:
+            button=getattr(self,name);self._dock.layout().removeWidget(button);button.setParent(self._rose_rail)
+            button._compact=False;button.setText(label);button.setFixedSize(180,42);button.setFocusPolicy(Qt.FocusPolicy.StrongFocus);rail.addWidget(button);self._rose_nav.append((button,label))
+        rail.addStretch()
+        settings=QPushButton('Tercihler');settings.setStyleSheet(btn_css('dim'));settings.setMinimumHeight(42);settings.clicked.connect(self._open_settings_page);rail.addWidget(settings)
+        self._rose_settings_btn=settings;self._rose_brand=brand
+        self._rose_rail.show()
+
+    def _open_workspace_page(self, target):
+        self._set_second_brain(True)
+        panel=self.__dict__.get('_second_brain_panel')
+        if panel:panel.open_page(target)
+
+    def _build_rose_home(self):
+        self.hud.installEventFilter(self)
+        self._rose_home=QWidget(self.hud);self._rose_home.setStyleSheet('background:transparent;')
+        box=QVBoxLayout(self._rose_home);box.setContentsMargins(20,18,20,18);box.setSpacing(18)
+        eyebrow=QLabel('SENİN İÇİN BİR ALAN');eyebrow.setFont(px_font(10,QFont.Weight.DemiBold,spacing=1.5));eyebrow.setStyleSheet(f'color:{C.PRI};');box.addWidget(eyebrow)
+        title=QLabel('Bir fikrin olsun.\nGerisini birlikte\nhalledelim.');title.setFont(px_font(37,QFont.Weight.Medium));title.setStyleSheet(f'color:{C.TEXT};');title.setWordWrap(True);box.addWidget(title)
+        note=QLabel('Konuş, üret, keşfet.\nFRIDAY ile düşüncelerine yeni bir yol aç.');note.setFont(px_font(14));note.setStyleSheet(f'color:{C.TEXT_DIM};');note.setWordWrap(True);box.addWidget(note)
+        actions=QGridLayout();actions.setSpacing(10)
+        for i,(label,page) in enumerate([('Bir şey üret','YouTube'),('Kod geliştirelim','Kod Asistanı'),('İşlerini düzenle','Görev Merkezi'),('Dosyalarına bak','Üretimler')]):
+            button=QPushButton(label+'  ↗');button.setFont(px_font(12));button.setMinimumHeight(54);button.setStyleSheet(btn_css('dim'));button.clicked.connect(lambda checked=False,p=page:self._open_workspace_page(p));actions.addWidget(button,i//2,i%2)
+        box.addLayout(actions);box.addStretch();self._rose_home.show()
+
+    def eventFilter(self, watched, event):
+        if watched is getattr(self, 'hud', None) and event.type() == QEvent.Type.Resize:
+            QTimer.singleShot(0, self._fit_side_columns)
+        return super().eventFilter(watched, event)
+
     def _fit_side_columns(self) -> None:
-        """Lay out the floating layer: the dock along the bottom, the systems
-        card on the left and the conversation card on the right, both between
-        the top bar and the dock. Called on every resize."""
-        cw = self.centralWidget()
-        if cw is None or not hasattr(self, "_dock"):
-            return
-        W, H = cw.width(), cw.height()
-        gap = self._CARD_GAP
-        dock_w = max(560, min(1040, W - 2 * gap))
-        dock_y = H - self._DOCK_H - 20
-        self._dock.setGeometry(int((W - dock_w) / 2), int(dock_y), int(dock_w), self._DOCK_H)
-        top = (self._header.height() if hasattr(self, "_header") else 66) + gap
-        bottom = dock_y - gap
-        card_h = max(220, int(bottom - top))
-        left_w = max(250, min(330, int(W * 0.20)))
-        right_w = max(300, min(440, int(W * 0.25)))
-        self._left_panel.setGeometry(gap, int(top), left_w, card_h)
-        self._right_panel.setGeometry(int(W - gap - right_w), int(top), right_w, card_h)
-        # The centre makes room for whichever cards are open, so a card never
-        # covers the briefing panel; the core stays centred between them.
-        if hasattr(self, "_body_lay"):
-            lm = left_w + 2 * gap if self._left_panel.isVisible() else 28
-            rm = right_w + 2 * gap if self._right_panel.isVisible() else 28
-            self._body_lay.setContentsMargins(int(lm), 14, int(rm), self._DOCK_H + 40)
-        # The network graph is the first thing to give up its space.
-        if hasattr(self, "_net_panel"):
-            self._net_panel.setVisible(card_h >= 700)
-        for wdg in (self._left_panel, self._right_panel, self._dock):
-            wdg.raise_()
+        cw=self.centralWidget()
+        if cw is None or not hasattr(self,'_dock'):return
+        W,H=cw.width(),cw.height();rail_w=218 if W>=1100 else 86
+        self._header.layout().setContentsMargins(rail_w+24,10,26,10)
+        self._clock_lbl.setVisible(W>=1100);self._date_lbl.setVisible(W>=1100)
+        self._dock.setGeometry(rail_w+24,H-self._DOCK_H-18,max(400,W-rail_w-48),self._DOCK_H)
+        top=self._header.height()+12;card_h=max(200,H-top-self._DOCK_H-50);card_w=min(380,max(280,int(W*.3)))
+        for card in (self._left_panel,self._right_panel):card.setGeometry(W-card_w-24,top,card_w,card_h)
+        drawer=card_w+24 if self._left_panel.isVisible() or self._right_panel.isVisible() else 0
+        self._body_lay.setContentsMargins(rail_w+24,12,24+drawer,self._DOCK_H+48)
+        if hasattr(self,'_rose_rail'):
+            self._rose_rail.setGeometry(0,0,rail_w,H)
+            compact=rail_w<100
+            self._rose_brand.setText('F' if compact else 'FRIDAY');self._rose_tag.setVisible(not compact)
+            self._rose_home_btn.setText('⌂' if compact else 'Ana sayfa');self._rose_settings_btn.setText('⚙' if compact else 'Tercihler')
+            for button,label in self._rose_nav:button._compact=compact;button.setFixedWidth(50 if compact else 180);button.update()
+            self._rose_rail.raise_()
+        if hasattr(self,'_rose_home'):
+            width,height=self.hud.width(),self.hud.height();self._rose_home.setGeometry(8,20,int(width*.56),max(200,height-30));self._rose_home.setVisible(width>=660 and height>=410)
+            self.hud.rose_dashboard=width>=660 and height>=410
+        if hasattr(self,'_net_panel'):self._net_panel.setVisible(card_h>=700)
+        for w in (self._left_panel,self._right_panel,self._dock):w.raise_()
 
     def _set_card_open(self, card: QWidget, opened: bool) -> None:
+        if opened:
+            other=self._right_panel if card is self._left_panel else self._left_panel
+            if other.isVisible():self._set_card_open(other,False)
         card.setVisible(bool(opened))
         btn = {id(self._left_panel): getattr(self, "_sys_btn", None),
                id(self._right_panel): getattr(self, "_chat_btn", None)}.get(id(card))
@@ -3548,6 +3590,7 @@ class MainWindow(QMainWindow):
             fields = {"assistant_name": self._assistant_name, "user_name": user_name.strip()}
             if ui_color:
                 fields["ui_color"] = ui_color.strip().lower()
+                fields["ui_design"] = "rose-v2"
             update_config(**fields)
             self._log.append_log(f"SYS: Identity updated — {display}")
             if color_changed:
