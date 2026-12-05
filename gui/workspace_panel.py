@@ -29,11 +29,7 @@ class WorkspacePanel(QWidget):
         self.setFont(px_font(14))
         self.setStyleSheet(f'color:{C.TEXT};background:{C.BG};')
         layout=QVBoxLayout(self);layout.setContentsMargins(0,0,0,0);layout.setSpacing(0)
-        header=QHBoxLayout();header.setContentsMargins(10,8,10,8)
-        back=QPushButton('FRIDAY’a dön');back.setMinimumHeight(32);back.setStyleSheet(btn_css('dim'));back.clicked.connect(self.back_requested.emit);header.addWidget(back)
-        title=QLabel('FRIDAY / Çalışma Merkezi');title.setFont(px_font(16));header.addWidget(title,1)
-        settings=QPushButton('Motor ve Sağlayıcılar');settings.setMinimumHeight(32);settings.setStyleSheet(btn_css('primary'));settings.clicked.connect(window._open_providers);header.addWidget(settings)
-        layout.addLayout(header)
+        self._requested_page=None
         self.status=QLabel('Çalışma alanı hazırlanıyor…');self.status.setWordWrap(True);layout.addWidget(self.status)
         if QWebEngineView is not None:
             self.profile=QWebEngineProfile('friday-workspace',self)
@@ -122,6 +118,16 @@ class WorkspacePanel(QWidget):
         self.status.setVisible(not ok)
         if not ok:self.status.setText('Çalışma alanı yüklenemedi. FRIDAY’i yeniden açıp tekrar dene.')
         self.apply_theme()
+        if ok and self._requested_page:
+            self.open_page(self._requested_page)
+
+    def open_page(self,target):
+        self._requested_page=str(target)
+        if self.view:
+            self.view.page().runJavaScript('typeof navigate === "function" ? (navigate('+json.dumps(str(target))+'), true) : false',self._page_opened)
+
+    def _page_opened(self,opened):
+        if opened:self._requested_page=None
 
     def apply_theme(self):
         palette={key:getattr(C,key) for key in ('BG','PANEL','PANEL2','BORDER','PRI','PRI_DIM','ACC','GREEN','RED','TEXT','TEXT_DIM')}

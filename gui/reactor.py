@@ -314,22 +314,17 @@ class Reactor3D:
         p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.drawImage(QRectF(cx-r, cy-r, r*2, r*2), self._glow)
-        for band in range(7):
-            path = QPainterPath()
-            for i in range(145):
-                a = i * math.tau / 144
-                ripple = math.sin(a * 3 + self.spin * .55 + band * .3)
-                radius = r * (.64 + band * .042 + (.025 + amp * .055) * ripple)
-                x = cx + math.cos(a) * radius
-                y = cy + math.sin(a) * radius * (.86 + .07 * math.sin(self.spin * .2 + band * .18))
-                if i: path.lineTo(x, y)
-                else: path.moveTo(x, y)
-            col = main if band % 2 else white
-            p.setPen(QPen(_with_alpha(col, (.15 + band * .075) * dim), max(.8, r*.006)))
-            p.setBrush(Qt.BrushStyle.NoBrush); p.drawPath(path)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QBrush(_with_alpha(white, .95 * dim)))
-        p.drawEllipse(QPointF(cx, cy), max(2, r*.025), max(2, r*.025))
+        for band in range(5):
+            path=QPainterPath()
+            spread=.11*band
+            sway=math.sin(self.spin*.2+band*.18)*(.08+amp*.08)
+            path.moveTo(cx+r*.10,cy+r*.8)
+            path.cubicTo(cx-r*(1.1-spread),cy+r*.1,cx-r*(.9-spread),cy-r*(.7+sway),cx+r*.05,cy-r*.8)
+            path.cubicTo(cx+r*(1-spread),cy-r*.7,cx+r*(.9-spread),cy+r*.2,cx-r*.10,cy+r*.75)
+            path.cubicTo(cx+r*(.55-spread*.2),cy+r*.3,cx-r*.55,cy-r*.2,cx+r*.05,cy-r*.8)
+            col=main if band%2 else acc
+            p.setPen(QPen(_with_alpha(col,(.35+band*.10)*dim),max(1,r*.009)))
+            p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
         if name:
             key = (max(10, round(r*.11)), 1.5)
             if self._label_font_key != key:

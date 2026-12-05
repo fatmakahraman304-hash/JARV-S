@@ -596,8 +596,9 @@ class HudCanvas(QWidget):
             self._grid_key = key
         p.drawPixmap(0, 0, self._grid_cache)
 
-        cx, cy = W / 2, H / 2
-        fw = min(W, H)
+        dashboard=getattr(self,"rose_dashboard",False)
+        cx, cy = (W*.79 if dashboard else W/2), H/2
+        fw = min(W*.40 if dashboard else W,H)
         # The state line and the waveform take the bottom of the canvas; the
         # centrepiece gets the band above them, at any window size.
         sy = min(cy + fw * 0.38, H - 74.0)
@@ -622,7 +623,7 @@ class HudCanvas(QWidget):
             self._avatar.paint(p, cx, head_cy, r_head, main, acc, qcol(C.BG))
         elif self._reactor is not None:
             ext = Reactor3D.TOP + Reactor3D.BOTTOM
-            r = min(W * 0.25, band_h / ext)
+            r = min(W * (.13 if dashboard else .25), band_h / ext)
             core_cy = band_t + (band_h - ext * r) / 2.0 + Reactor3D.TOP * r
             self._paint_core(p, cx, core_cy, r, W, band_h)
         else:
@@ -647,12 +648,12 @@ class HudCanvas(QWidget):
         txt = tr.get(key, key)
         p.setFont(px_font(12, QFont.Weight.DemiBold, spacing=6))
         p.setPen(QPen(with_alpha(col, 0.85)))
-        p.drawText(QRectF(0, sy, W, 22), Qt.AlignmentFlag.AlignCenter, txt)
+        p.drawText(QRectF(W*.60 if dashboard else 0, sy, W*.38 if dashboard else W, 22), Qt.AlignmentFlag.AlignCenter, txt)
 
         # voice line: a smooth glowing curve, still while idle, alive with the
         # real audio level (the mic while listening, the voice while speaking)
         wy = sy + 50
-        span = min(W * 0.55, 560.0)
+        span = min(W * (.30 if dashboard else .55), 560.0)
         amp = self._amp_disp
         x0 = cx - span / 2
         n = 96

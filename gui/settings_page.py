@@ -63,7 +63,7 @@ class SettingsPage(QDialog):
             QFrame#nav {{ background: {C.PANEL}; border-radius: 14px; }}
             QPushButton {{ color: {C.TEXT}; background: {C.PANEL2}; border: 1px solid {C.BORDER}; border-radius: 8px; padding: 9px 14px; }}
             QPushButton:hover {{ border-color: {C.PRI}; color: {C.WHITE}; }}
-            QPushButton#category {{ text-align: left; border: none; background: transparent; padding: 13px; }}
+            QPushButton#category {{ text-align: center; border: none; background: transparent; padding: 13px; }}
             QPushButton#category:checked {{ background: {C.PRI_GHO}; color: {C.PRI}; }}
             QScrollArea {{ border: none; background: transparent; }}
             QScrollBar:vertical {{ background: transparent; width: 6px; margin: 2px; }}
@@ -75,11 +75,11 @@ class SettingsPage(QDialog):
         root.setSpacing(22)
         top = QHBoxLayout()
         heading = QVBoxLayout()
-        brand = QLabel('FRIDAY  /  KİŞİSEL ALANIN')
+        brand = QLabel('KENDİNE GÖRE DÜZENLE')
         brand.setFont(px_font(10, spacing=2))
         brand.setStyleSheet(f'color: {C.PRI};')
         heading.addWidget(brand)
-        title = QLabel('Ayarlar')
+        title = QLabel('Sana özel FRIDAY')
         title.setFont(px_font(30))
         heading.addWidget(title)
         top.addLayout(heading)
@@ -88,13 +88,13 @@ class SettingsPage(QDialog):
         close.clicked.connect(self.close)
         top.addWidget(close, alignment=Qt.AlignmentFlag.AlignTop)
         root.addLayout(top)
-        content = QHBoxLayout()
+        content = QVBoxLayout()
         content.setSpacing(24)
         nav = QFrame()
         nav.setObjectName('nav')
-        nav.setFixedWidth(190)
-        navigation = QVBoxLayout(nav)
-        navigation.setContentsMargins(10, 16, 10, 16)
+        nav.setMinimumHeight(64)
+        navigation = QHBoxLayout(nav)
+        navigation.setContentsMargins(8, 8, 8, 8)
         navigation.setSpacing(6)
         content.addWidget(nav)
         self.stack = QStackedWidget()
@@ -396,7 +396,7 @@ class SettingsPage(QDialog):
         action(extras, 'Eklentiler', 'Kullanılabilir yetenekleri yönet.', owner._open_plugin_manager)
         action(extras, 'Eklenti ayarları', 'Eklentilere özel seçenekleri düzenle.', owner._open_plugin_settings)
         action(extras, 'Uzaktan kontrol', 'Uzaktan erişim seçeneklerini aç.', owner._open_remote)
-        navigation.addStretch()
+        navigation.addStretch(0)
         self.categories[0].setChecked(True)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
