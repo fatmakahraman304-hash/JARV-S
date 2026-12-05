@@ -42,7 +42,9 @@ class PhoneCommandCenter(unittest.TestCase):
                 token=json.dumps(controller.server.token)
                 html='''<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{background:#060b16}</style><button id="m-workspace">FRIDAY</button><script>
                 window.dropOnce=true;
+                window.commandLog=[];
                 window.FridayDashboard={workspaceRequest:async command=>{
+                  window.commandLog.push(command.op);
                   const r=await fetch('/api/command',{method:'POST',headers:{'Content-Type':'application/json','X-FRIDAY-Token':TOKEN},body:JSON.stringify(command)});
                   const result=await r.json();
                   if(command.op==='submit'&&window.dropOnce){window.dropOnce=false;throw new Error('Yanıt kayboldu');}
@@ -77,8 +79,17 @@ class PhoneCommandCenter(unittest.TestCase):
                 self.wait(lambda:self.js(view,"document.querySelector('.fc-body').textContent.includes('Canlı servis')"))
                 self.assertIn('Yerel video',self.js(view,"document.querySelector('.fc-body').textContent"))
                 self.assertIn('Son kontrol:',self.js(view,"document.querySelector('.fc-body').textContent"))
+                self.js(view,"Object.defineProperty(navigator,'userAgent',{value:'iPhone',configurable:true});document.querySelector('[data-tab=health]').click()")
+                self.wait(lambda:self.js(view,"!!document.querySelector('[data-fc-device]')"))
+                self.assertIn('Ana Ekrana Ekle',self.js(view,"document.querySelector('[data-fc-device]').textContent"))
+                self.assertIn('sürekli dinleme garantisi yoktur',self.js(view,"document.querySelector('[data-fc-device]').textContent"))
                 self.assertEqual(len(controller.server.store.rows('SELECT id FROM jobs')),1)
                 self.js(view,"document.querySelector('[data-tab=jobs]').click()")
+                self.js(view,"document.querySelector('#fc-prompt').value='Kaybolmaması gereken taslak';window.commandLog=[];window.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}))")
+                self.wait(lambda:self.js(view,"window.commandLog.includes('status')"))
+                self.wait(lambda:self.js(view,"document.querySelector('#fc-prompt').value==='Kaybolmaması gereken taslak'"))
+                self.assertTrue(all(op in ('catalog','status') for op in self.js(view,"window.commandLog")))
+                self.assertEqual(len(controller.server.store.rows('SELECT id FROM jobs')),1)
                 until=time.monotonic()+.3
                 while time.monotonic()<until:self.app.processEvents();time.sleep(.01)
                 out=ROOT/'artifacts';out.mkdir(exist_ok=True)

@@ -17,13 +17,14 @@ class FridayRuntime(Runtime):
 
     def work(self):
         from core.tasks.workspaces import enqueue
+        from core.workspace_resources import group
         while not self.stopping.is_set():
             error = None
             try:
                 for row in self.store.rows("SELECT id,kind FROM jobs WHERE status='queued' ORDER BY created"):
                     if self.stopping.is_set(): break
                     try:
-                        task=enqueue(self.engine,'workspace',row['id'],'FRIDAY · '+row['kind'])
+                        task=enqueue(self.engine,'workspace',row['id'],'FRIDAY · '+row['kind'],resource_group=group(row['kind']))
                         if task['status'] in ('cancelled','failed','needs_review'):
                             self.store.update_job(row['id'],'cancelled' if task['status']=='cancelled' else 'interrupted',error=task.get('error') or 'FRIDAY görevi durduruldu')
                     except Exception as exc:
