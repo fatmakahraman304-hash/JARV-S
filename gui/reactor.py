@@ -308,7 +308,7 @@ class Reactor3D:
         self._glow.fill(Qt.GlobalColor.transparent)
         glow = QPainter(self._glow)
         halo = QRadialGradient(size / 2, size / 2, size / 2)
-        halo.setColorAt(0, _with_alpha(main, .14 * dim))
+        halo.setColorAt(0, _with_alpha(main, .20 * dim))
         halo.setColorAt(1, _with_alpha(main, 0))
         glow.fillRect(self._glow.rect(), QBrush(halo)); glow.end()
         p.save()
@@ -323,7 +323,7 @@ class Reactor3D:
             path.cubicTo(cx+r*(1-spread),cy-r*.7,cx+r*(.9-spread),cy+r*.2,cx-r*.10,cy+r*.75)
             path.cubicTo(cx+r*(.55-spread*.2),cy+r*.3,cx-r*.55,cy-r*.2,cx+r*.05,cy-r*.8)
             col=main if band%2 else acc
-            p.setPen(QPen(_with_alpha(col,(.35+band*.10)*dim),max(1,r*.009)))
+            p.setPen(QPen(_with_alpha(col,(.55+band*.09)*dim),max(1.2,r*.012)))
             p.setBrush(Qt.BrushStyle.NoBrush);p.drawPath(path)
         if name:
             key = (max(10, round(r*.11)), 1.5)
