@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -45,6 +46,26 @@ jobs:
         with:
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
           path: _site
+      - name: Wait for Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          python - <<'PY'
+          import json, os, time, urllib.request
+          url = f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/artifacts?per_page=100"
+          headers = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                     'Accept': 'application/vnd.github+json', 'Cache-Control': 'no-cache'}
+          for attempt in range(12):
+              with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=15) as response:
+                  artifacts = json.load(response).get('artifacts', [])
+              if any(a['name'] == os.environ['PAGES_ARTIFACT'] and not a.get('expired') for a in artifacts):
+                  print('Pages artifact metadata is visible.')
+                  break
+              if attempt == 11:
+                  raise SystemExit('Pages artifact metadata did not become visible; deployment was not started.')
+              time.sleep(5)
+          PY
       - id: deployment
         uses: actions/deploy-pages@v4
         with:
