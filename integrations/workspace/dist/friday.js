@@ -1,6 +1,18 @@
 /* Native FRIDAY integration. Credentials stay in config_manager on the server. */
 let fridayInfo={providers:[],roles:{},routing:{},recent:[]};
 let fridayInfoAt=0;
+// Old links remain valid, but each identical screen has one navigation entry.
+const fridayPageAliases={'Ajanlar':'Görev Merkezi','Sağlayıcılar':'Modeller'};
+const fridayPage=target=>fridayPageAliases[target]||target;
+for(const items of [nav,menuReference]){
+ const seen=new Set();
+ const unique=items.filter(item=>{const target=fridayPage(item[item.length===3?2:1]);if(seen.has(target))return false;seen.add(target);return true;});
+ items.splice(0,items.length,...unique);
+}
+const fridayNavigate=navigate;
+navigate=function(target){return fridayNavigate(fridayPage(target));};
+// The command palette uses the same canonical destinations as the sidebar.
+for(const item of nav)item[1]=fridayPage(item[1]);
 window.applyFridayTheme=function(p,font,mono){
  const names={BG:'bg',PANEL:'panel',PANEL2:'panel2',BORDER:'line',PRI:'pri',PRI_DIM:'pri-dim',ACC:'acc',GREEN:'green',RED:'red',TEXT:'text',TEXT_DIM:'muted'};
  for(const [key,name] of Object.entries(names)){document.documentElement.style.setProperty('--'+name,p[key]);document.body.style.setProperty('--'+name,p[key]);}
@@ -58,7 +70,10 @@ document.querySelectorAll('.download-app').forEach(e=>e.remove());
 document.querySelector('footer').innerHTML='<span>FRIDAY / Çalışma Merkezi</span><span id="foot-status">Hazır</span><span>Mevcut FRIDAY sağlayıcıları</span>';
 render();
 
-window.FridayDesktop={workspaceTarget:()=> 'local',workspaceRequest:command=>api('command',command),async workspaceDownload(name){
+window.FridayDesktop={workspaceTarget:()=> 'local',workspaceRequest:command=>api('command',command),
+ workspacePages:{agents:'Görev Merkezi',outputs:'Üretimler',models:'Modeller',memory:'Hafıza'},
+ workspaceNavigate(tab){const target=this.workspacePages[tab];if(target)navigate(target);},
+ async workspaceDownload(name){
  const response=await fetch(artifactURL(name),{headers:{'X-FRIDAY-Token':window.FRIDAY_TOKEN}});
  if(!response.ok)throw new Error('Çıktı indirilemedi');
  const a=document.createElement('a');a.href=URL.createObjectURL(await response.blob());a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
