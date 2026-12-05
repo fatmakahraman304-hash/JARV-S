@@ -91,12 +91,20 @@ def run_tool(runtime, job, name, arguments):
         return {'written': arguments['path'], 'bytes': path.stat().st_size}
     if name == 'run_command':
         argv = arguments['argv']
-        if not argv or not all(isinstance(item, str) for item in argv):
+        if not isinstance(argv, list) or not argv or not all(isinstance(item, str) for item in argv):
             raise ValueError('Komut bir program ve argüman dizisi olmalı')
+        argv = list(argv)
         if argv[0] in ('python', 'python3'):
             interpreter = shutil.which('python') or shutil.which('python3') if getattr(sys, 'frozen', False) else sys.executable
             if not interpreter:
                 raise ValueError('Python dosyası çalıştırmak için bilgisayara Python kurulmalı')
+            # Keep the same installation/venv, but use its console interpreter
+            # for command output when the GUI was launched through pythonw.
+            candidate = Path(interpreter)
+            if candidate.name.lower() == 'pythonw.exe':
+                console = candidate.with_name('python.exe')
+                if console.is_file():
+                    interpreter = str(console)
             argv[0] = interpreter
         return runtime.run_process(identifier, argv, store.project(project_id), min(max(int(arguments.get('timeout', 120)), 1), 600))
     if name == 'search_knowledge':

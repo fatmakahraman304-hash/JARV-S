@@ -173,6 +173,10 @@ class WorkspaceHTTP(unittest.TestCase):
 
     def test_single_controller_start_is_idempotent(self):
         self.assertEqual(self.controller.start(),self.url)
+        runtime=self.controller.server.runtime
+        self.controller.stop()
+        self.assertFalse(runtime.worker.is_alive())
+        self.assertFalse(runtime.clock.is_alive())
 
     def test_embedded_assets_are_served(self):
         for file in ('index.html','friday.js','friday.css','agents.json'):
