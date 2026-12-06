@@ -120,7 +120,7 @@ pynvml                       # system_monitor + the HUD's GPU meter (NVIDIA)
 #
 # Two things are downloads, and both install with one click from that panel:
 #
-#   pip install faster-whisper   # hearing: Whisper on YOUR CPU. No GPU, no
+#   pip install -r requirements-transcription.txt  # hearing: Whisper on YOUR CPU. No GPU, no
 #                                #   ffmpeg — the microphone's samples go
 #                                #   straight in. ~50 languages, detected per
 #                                #   sentence rather than configured.

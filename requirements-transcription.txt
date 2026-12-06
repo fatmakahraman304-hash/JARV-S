@@ -1,0 +1,4 @@
+# Optional local file transcription. PyAV 19 removes metadata_errors used by faster-whisper.
+# Revisit the upper bound after testing a released faster-whisper with PyAV 19 support.
+faster-whisper
+av>=11,<19

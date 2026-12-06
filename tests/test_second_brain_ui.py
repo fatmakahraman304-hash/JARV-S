@@ -42,6 +42,13 @@ class SecondBrainUI(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory,patch.object(continuity,'data_dir',return_value=Path(directory)/'continuity'),patch('core.workspace_models.providers',return_value=[]):
             root=Path(directory)
             engine=TaskEngine(root/'tasks',root/'reports',[ROOT/'agents'],autostart=False)
+            from integrations.workspace.engine.store import Store
+            fixture=Store(root/'workspace',recover=False)
+            for i in range(7):
+                identifier=fixture.create_job('tts',{})
+                fixture.update_job(identifier,'completed',result={'artifacts':[]})
+            failed_job=fixture.create_job('transcribe',{})
+            fixture.update_job(failed_job,'failed',error='Deşifre test hatası <diagnostic>')
             controller=Controller(root=root/'workspace',engine=engine)
             window=MainWindow('');window._close_setup();window._overlay.hide();window._ready=True;window._brain_controller=controller
             window._open_providers=Mock()
@@ -143,6 +150,23 @@ class SecondBrainUI(unittest.TestCase):
                 while time.monotonic()<until:self.app.processEvents();time.sleep(.01)
                 out=ROOT/'artifacts';out.mkdir(exist_ok=True)
                 self.assertTrue(window.grab().save(str(out/'friday-workspace-laptop.png')))
+                # A failed job's error must be visible after clicking its row,
+                # even when the nested history list fills the viewport.
+                self.js(panel,"document.querySelector('#task-history').open=true")
+                selector=f'[data-reference-job=\"{failed_job}\"]'
+                self.wait(lambda:self.js(panel,f"!!document.querySelector('{selector}')"))
+                self.js(panel,f"document.querySelector('{selector}').scrollIntoView({{block:'start'}});document.querySelector('{selector}').click()")
+                self.wait(lambda:self.js(panel,"!!document.querySelector('#job-detail .error')"))
+                self.assertTrue(self.js(panel,"(()=>{const r=document.querySelector('#job-detail .error').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1})()"))
+                self.assertEqual(self.js(panel,"document.querySelector('#job-detail .error').textContent"),'Deşifre test hatası <diagnostic>')
+                self.assertEqual(self.js(panel,"document.activeElement.id"),'job-detail')
+                # Polling refreshed details must not drag the person back down.
+                fixture.update_job(failed_job,'failed',error='Güncel deşifre test hatası')
+                self.js(panel,"document.querySelector('#content').scrollTop=0;loadJob()")
+                self.wait(lambda:self.js(panel,"document.querySelector('#job-detail .error').textContent==='Güncel deşifre test hatası'"))
+                self.assertEqual(self.js(panel,"document.querySelector('#content').scrollTop"),0)
+
+
                 self.js(panel,"document.querySelector('#settings').click()")
                 self.wait(lambda:window._open_providers.call_count==1)
                 window._open_providers.assert_called_once()
