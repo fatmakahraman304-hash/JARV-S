@@ -99,11 +99,20 @@ function drawAgentCards(){
 function buildLiveTaskHistory(){
  const host=$('#reference-live-tasks');
  if(!host)return;
- host.innerHTML=approvalsHTML()+`<div class="reference-job-list">${localState.jobs.map(job=>`<div class="task"><button class="job-link" data-reference-job="${job.id}"><b>${esc(job.label||job.kind)}</b><small>${new Date(job.created*1000).toLocaleString('tr-TR')}</small></button><span class="tag">${statusText(job.status)}</span>${['queued','running','waiting'].includes(job.status)?`<button class="secondary" data-reference-cancel="${job.id}">Durdur</button>`:''}</div>`).join('')||emptyNote('Henüz görev yok.')}</div><div id="job-detail" class="card"></div>`;
- document.querySelectorAll('[data-reference-job]').forEach(button=>button.onclick=()=>{activeJob=button.dataset.referenceJob;loadJob();});
+ host.innerHTML=approvalsHTML()+`<div class="reference-job-list">${localState.jobs.map(job=>`<div class="task"><button class="job-link" data-reference-job="${job.id}"><b>${esc(job.label||job.kind)}</b><small>${new Date(job.created*1000).toLocaleString('tr-TR')}</small></button><span class="tag">${statusText(job.status)}</span><button class="secondary" data-reference-detail="${job.id}">Günlük ve sonuç</button>${['queued','running','waiting'].includes(job.status)?`<button class="secondary" data-reference-cancel="${job.id}">Durdur</button>`:''}</div>`).join('')||emptyNote('Henüz görev yok.')}</div><div id="job-detail" class="card"></div>`;
+ document.querySelectorAll('[data-reference-job],[data-reference-detail]').forEach(button=>button.onclick=()=>openReferenceJob(button.dataset.referenceJob||button.dataset.referenceDetail));
  document.querySelectorAll('[data-reference-cancel]').forEach(button=>button.onclick=action(async()=>{await api('cancel',{id:button.dataset.referenceCancel});await updateState();}));
  document.querySelectorAll('[data-approval]').forEach(button=>{button.onclick=action(async()=>{await api('approve',{id:button.dataset.approval,allowed:button.dataset.allowed==='true'});await updateState();});if(button.dataset.allowed==='true'){const always=document.createElement('button');always.className='secondary';always.textContent='Bu araca oturum boyunca izin ver';always.onclick=action(async()=>{await api('approve',{id:button.dataset.approval,allowed:true,always:true});await updateState();});button.after(always);}});
  if(activeJob)loadJob();
+}
+async function openReferenceJob(identifier){
+ activeJob=identifier;
+ await loadJob();
+ const target=$('#job-detail');
+ if(activeJob!==identifier||!target||!target.isConnected)return;
+ target.tabIndex=-1;
+ target.focus({preventScroll:true});
+ target.scrollIntoView({block:'start',behavior:'auto'});
 }
 function makeDialog(title,html){
  if(screenDialog)screenDialog.close();

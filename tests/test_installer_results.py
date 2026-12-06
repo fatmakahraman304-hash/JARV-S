@@ -60,6 +60,20 @@ class InstallerResults(unittest.TestCase):
 
 
 class PipDeadline(unittest.TestCase):
+    def test_whisper_install_resolves_pyav_compatibility_in_the_same_pip_call(self):
+        with patch.object(installer.subprocess, 'run',
+                          return_value=SimpleNamespace(returncode=0)) as run:
+            self.assertTrue(installer._pip('faster-whisper', extra_packages=('example-extra',)))
+        argv = run.call_args.args[0]
+        self.assertIn('faster-whisper', argv)
+        self.assertIn('av>=11,<19', argv)
+        self.assertIn('example-extra', argv)
+        self.assertEqual(run.call_count, 1)
+
+    def test_unrelated_installs_do_not_change_pyav(self):
+        self.assertEqual(installer.pip_packages('piper-tts'), ('piper-tts',))
+        self.assertIn('av>=11,<19', installer.pip_packages('faster_whisper==1.2.1'))
+
     def test_pip_timeout_returns_failure_with_a_log(self):
         logs = []
         with patch.object(installer.subprocess, 'run',

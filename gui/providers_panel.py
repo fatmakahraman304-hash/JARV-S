@@ -1272,9 +1272,10 @@ class ProvidersOverlay(_HudOverlay):
         self._say(pid, f"{pkg} kuruluyor; biraz sürebilir…", C.ACC2)
 
         def work():
+            from core.installer import pip_packages
             try:
                 r = subprocess.run(
-                    [_sys.executable, "-m", "pip", "install", pkg],
+                    [_sys.executable, "-m", "pip", "install", *pip_packages(pkg)],
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=900)
                 good = r.returncode == 0
                 tail = r.stdout.decode("utf-8", "replace").strip().splitlines()

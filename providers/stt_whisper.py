@@ -121,7 +121,7 @@ class WhisperSTT:
             if find_spec("faster_whisper") is None:
                 raise RuntimeError(
                     "faster-whisper is not installed — install it from the "
-                    "providers panel, or with: pip install faster-whisper")
+                    'providers panel, or with: pip install faster-whisper "av>=11,<19"')
             if log:
                 log(f"SYS: loading the {self.model_name} speech model "
                     f"(the first time also downloads it)")

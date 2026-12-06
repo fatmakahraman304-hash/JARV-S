@@ -65,13 +65,24 @@ def _available(module: str) -> bool:
     return importlib.util.find_spec(module) is not None
 
 
+def pip_packages(package: str) -> tuple[str, ...]:
+    """Keep optional Whisper installs compatible with file-audio decoding.
+
+    PyAV 19 removed metadata_errors while released faster-whisper still passes
+    it: https://github.com/SYSTRAN/faster-whisper/issues/1589
+    """
+    import re
+    name = re.split(r'[<>=!~;\[\s]', package.strip(), maxsplit=1)[0].lower().replace('_', '-')
+    return (package, 'av>=11,<19') if name == 'faster-whisper' else (package,)
+
+
 def _pip(package: str, log: Callable | None = None, extra_packages: tuple[str, ...] = ()) -> bool:
     if log:
         log(f"SYS: pip install {package} …")
     try:
         result = subprocess.run(
             [
-                sys.executable, "-m", "pip", "install", package, *extra_packages,
+                sys.executable, "-m", "pip", "install", *pip_packages(package), *extra_packages,
                 "--quiet", "--disable-pip-version-check",
             ],
             capture_output=True, timeout=300,
