@@ -139,7 +139,8 @@ class WindowFlowTests(unittest.TestCase):
         w = SimpleNamespace(
             _update_progress_sig=SimpleNamespace(emit=emitted["progress"].append),
             _update_done_sig=SimpleNamespace(emit=lambda c, m: emitted["done"].append((c, m))),
-            _update_approval_sig=SimpleNamespace(emit=emitted["ask"].append))
+            _update_approval_sig=SimpleNamespace(emit=emitted["ask"].append),
+            _update_when_published=MainWindow._update_when_published)
         return (lambda *a: MainWindow._update_work(w, *a)), emitted
 
     def test_waiting_release_asks_and_approves_nothing(self):
@@ -209,3 +210,30 @@ class DialogTests(unittest.TestCase):
         self.assertIn("Video", seen["text"])
         w2._run_update_worker.assert_not_called()
         self.assertIn("onaylanmadı", done[0])
+
+
+class PublishLagTests(unittest.TestCase):
+    def test_signed_but_not_yet_published_is_retried(self):
+        from core import app_updater
+        from gui.window import MainWindow
+        calls = iter([app_updater.SignaturePending(SHA, CUR, "main")] * 2 + [(True, "ok")])
+
+        def upd(progress=None):
+            v = next(calls)
+            if isinstance(v, Exception):
+                raise v
+            return v
+        said = []
+        with mock.patch("time.sleep"):
+            out = MainWindow._update_when_published(upd, said.append, ra, tries=5, pause=0)
+        self.assertEqual(out, (True, "ok"))
+        self.assertIn("İmzalı sürüm yayımlanıyor…", said)
+
+    def test_gives_up_with_a_sentence(self):
+        from core import app_updater
+        from gui.window import MainWindow
+
+        def upd(progress=None):
+            raise app_updater.SignaturePending(SHA, CUR, "main")
+        with mock.patch("time.sleep"), self.assertRaises(ra.ApprovalError):
+            MainWindow._update_when_published(upd, lambda m: None, ra, tries=2, pause=0)

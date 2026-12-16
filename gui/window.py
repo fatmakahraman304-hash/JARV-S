@@ -1690,12 +1690,13 @@ class MainWindow(QMainWindow):
                 ra.approve(approve_run)
                 ra.wait_signed(sha, progress=emit)
             try:
-                changed, message = update(progress=emit)
+                changed, message = self._update_when_published(update, emit, ra) if approve_run \
+                    else update(progress=emit)
             except SignaturePending as pend:
                 info = ra.pending(pend.sha, pend.current)
-                if info["state"] == "running":            # already approved: just wait for it
+                if info["state"] in ("running", "done"):  # approved (and maybe signed): wait for it
                     ra.wait_signed(pend.sha, progress=emit)
-                    changed, message = update(progress=emit)
+                    changed, message = self._update_when_published(update, emit, ra)
                 elif info["state"] == "waiting" and not approve_run:
                     self._update_approval_sig.emit({"sha": pend.sha, "current": pend.current, **info})
                     return
@@ -1704,6 +1705,21 @@ class MainWindow(QMainWindow):
             self._update_done_sig.emit(changed, message)
         except Exception as exc:
             self._update_done_sig.emit(False, f"Güncelleme uygulanamadı: {exc}")
+
+    @staticmethod
+    def _update_when_published(update, emit, ra, tries: int = 12, pause: float = 5.0):
+        """The signing run has finished; GitHub publishes its files a few seconds
+        later. Try again for up to a minute before giving up."""
+        from core.app_updater import SignaturePending
+        for i in range(tries):
+            try:
+                return update(progress=emit)
+            except SignaturePending:
+                if i == tries - 1:
+                    raise ra.ApprovalError("Sürüm imzalandı ama dosyaları GitHub'da henüz görünmüyor; "
+                                           "bir dakika sonra GÜNCELLE'ye yeniden bas.") from None
+                emit("İmzalı sürüm yayımlanıyor…")
+                time.sleep(pause)
 
     def _run_update_worker(self, fn, *args):
         def work():
