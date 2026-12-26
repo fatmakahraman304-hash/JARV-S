@@ -810,6 +810,16 @@ ekranında artık hiç koşmuyor. Deneme penceresinin orada neden açılmadığ�
 yazıyordu; gönder düğmesi hiç çıkmıyordu. Taslak görünmeyen kutudayken düğme yok, asıl kutudayken var (hiçbir şey gönderilmedi, kutu boş bırakıldı). Artık o kutu hiç sayılmıyor. Ayrıca bekleme sayfanın dışına alındı (Chrome küçültülmüş sayfanın
 saatini yavaşlatır), gitmezse pencere bir an açılıp yeniden deneniyor ve neden gitmediği yazılıyor. **Gerçek Gemini'de resim daha çizdirilmedi**; güncellemeden sonra denetimde görülecek.
 
+## Döngü 38 — Deponun adı FRIDAY kalıyor (26.12.2026)
+
+Sahibi adın `FRIDAY` kalmasını istedi. Eski adı kullanan her yer yeni ada geçti: projeksiyondaki Alıcı (sayfası, köprünün güvendiği yol, güncellemesi), bilgisayarın Alıcı'yı kurması, güncelleme ve imza onayı, indirme sayfası, kullanıma dair belgeler.
+Eski adla kurulmuş bir FRIDAY hâlâ FRIDAY sayılıyor (`app_updater.FORMER`). Ad birbirini okuyamayan altı yerde yazılı (Python, Java, sayfa, JSON); `tests/test_repository_name.py` hepsinin aynı olduğuna bakıyor.
+
+**Alıcı sürümü 50.** Yayındaki sürüm 45 (15.12.2026): 46–49 yazıldı ama hiç imzalanıp yayınlanmadı. Yeni sürüm main'e alındıktan sonra elle başlatılır ve `android-release` ortamında sahibinin onayını bekler. Yayındaki 45'in imzalı künyesi
+(`friday-alici.signed.json`) yok; künye için `FRIDAY_RELEASE_KEY` gizlisinin `android-release` ortamında da bulunması gerekir (`docs/publisher-key-management.md`). Yoksa bilgisayar Alıcı'yı kendiliğinden kurmaz, projeksiyondaki güncelleme düğmesi kurar.
+
+**Telefon** eski adresteki simgeyi silip yeni karekodu bir kez okutur. Gerçek projeksiyonda ve telefonda denenmedi.
+
 ## Araştırma
 
 Bütün GitHub taranmadı; konulara göre öne çıkan projelere bakıldı. "Okundu" = proje sayfası açıldı, "tarandı" = arama sonucu ve özetlerden.

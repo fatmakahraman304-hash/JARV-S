@@ -5,7 +5,7 @@
 PowerShell’de Python 3.13 ve Git ile yeni bir klasöre kurun. Mevcut kurulumunuzdaki kişisel dosyaları bu işlem için taşımanız gerekmez.
 
 ```powershell
-git clone --branch main https://github.com/fatmakahraman304-hash/JARV-S.git FRIDAY
+git clone --branch main https://github.com/fatmakahraman304-hash/FRIDAY.git FRIDAY
 cd FRIDAY
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe setup.py

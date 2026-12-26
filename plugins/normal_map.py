@@ -43,7 +43,7 @@ def search(place):
         _last_request = time.monotonic()
         endpoint = (os.environ.get('FRIDAY_GEOCODER_URL') or os.environ.get('AETHER_GEOCODER_URL') or 'https://nominatim.openstreetmap.org/search')
         request = Request(endpoint + '?' + urlencode({'q':place, 'format':'jsonv2', 'limit':5, 'accept-language':'tr'}),
-            headers={'User-Agent':'FridayPersonalMap/1.0 (https://github.com/fatmakahraman304-hash/JARV-S)'})
+            headers={'User-Agent':'FridayPersonalMap/1.0 (https://github.com/fatmakahraman304-hash/FRIDAY)'})
         with urlopen(request, timeout=12) as response:
             values = json.loads(response.read(200000))
         if not isinstance(values, list):

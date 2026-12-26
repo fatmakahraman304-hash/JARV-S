@@ -43,7 +43,11 @@ import java.util.TimeZone;
  * web/app.js use.
  */
 public class ReceiverService extends Service {
-    static final String WEB = "https://fatmakahraman304-hash.github.io/JARV-S/";
+    /** The repository's name, written here only. A renamed repository keeps its downloads (GitHub leads them on) but not its page. */
+    static final String REPO = "FRIDAY";
+    static final String HOST = "fatmakahraman304-hash.github.io";
+    static final String WEB = "https://" + HOST + "/" + REPO + "/";
+    static final String DOWNLOADS = "https://github.com/fatmakahraman304-hash/" + REPO + "/releases/download/alici/";
     static volatile String status = "kapalı";
     private volatile boolean running;
     private DeviceOps ops;

@@ -122,7 +122,7 @@ public class FridayActivity extends Activity {
         if (url.startsWith(ReceiverService.WEB)) return false;
         // Only FRIDAY's own pages stay in here; anything else (an API host, a data: page) opens
         // outside, away from the phone bridge.
-        if (url.equals("about:blank") || url.startsWith("blob:" + ReceiverService.WEB.replaceAll("/JARV-S/$", ""))) return false;
+        if (url.equals("about:blank") || url.startsWith("blob:https://" + ReceiverService.HOST + "/")) return false;
         open(u);
         return true;
     }

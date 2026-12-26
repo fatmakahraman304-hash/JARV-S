@@ -6,7 +6,7 @@ Creates a new Android signing key (PKCS12, RSA 3072, valid 30 years) in your
 home folder — never inside the project, so it can never be committed — and
 prints the five values to paste into GitHub:
 
-    GitHub → JARV-S → Settings → Environments → New environment "android-release"
+    GitHub → FRIDAY → Settings → Environments → New environment "android-release"
       Secrets:   FRIDAY_ANDROID_KEYSTORE_BASE64, FRIDAY_ANDROID_STORE_PASSWORD,
                  FRIDAY_ANDROID_KEY_ALIAS, FRIDAY_ANDROID_KEY_PASSWORD
       Variable:  FRIDAY_ANDROID_CERT_SHA256
@@ -78,7 +78,7 @@ def main() -> None:
     out = make(folder)
     print(f"\nAnahtar hazır: {out['store']}")
     print(f"GitHub'a yapıştırılacak 5 değer şu dosyada: {out['notes']}")
-    print("\nGitHub → JARV-S → Settings → Environments → New environment → adı: android-release")
+    print("\nGitHub → FRIDAY → Settings → Environments → New environment → adı: android-release")
     print("  'Add environment secret' ile şu 4'ünü ekle (ad ve değer dosyadaki gibi):")
     for k in ("FRIDAY_ANDROID_KEYSTORE_BASE64", "FRIDAY_ANDROID_STORE_PASSWORD",
               "FRIDAY_ANDROID_KEY_ALIAS", "FRIDAY_ANDROID_KEY_PASSWORD"):

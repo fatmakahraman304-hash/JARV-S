@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     private LocalPairing pairing;
     private long updateDownloadId = -1;
     private boolean updateInstallLaunched = false;
-    private static final String APK_URL = "https://github.com/fatmakahraman304-hash/JARV-S/releases/download/alici/friday-alici.apk";
+    private static final String APK_URL = ReceiverService.DOWNLOADS + "friday-alici.apk";
     private final Handler ui = new Handler(Looper.getMainLooper());
     // Keep exactly one status refresh loop. Do not cancel the APK updater's
     // separate checkUpdateDownload callback (regression in older versions).
@@ -310,7 +310,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(
-                        "https://github.com/fatmakahraman304-hash/JARV-S/releases/download/alici/alici-version.txt").openConnection();
+                        ReceiverService.DOWNLOADS + "alici-version.txt").openConnection();
                 c.setConnectTimeout(10000); c.setReadTimeout(10000);
                 c.setInstanceFollowRedirects(true);
                 if (c.getResponseCode() != 200) return;

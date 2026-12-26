@@ -1031,7 +1031,7 @@ It is held in memory only, deliberately: writing it to disk would make a fresh l
 ## ⚡ Quick Start
 
 ```bash
-git clone https://github.com/fatmakahraman304-hash/JARV-S.git Kullanıcı
+git clone https://github.com/fatmakahraman304-hash/FRIDAY.git Kullanıcı
 cd Kullanıcı
 python setup.py        # installs deps for YOUR OS + the browser automation engine
 python main.py

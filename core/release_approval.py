@@ -32,13 +32,13 @@ import time
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-REPOSITORY = "fatmakahraman304-hash/JARV-S"
+REPOSITORY = "fatmakahraman304-hash/FRIDAY"
 API = f"https://api.github.com/repos/{REPOSITORY}"
 WORKFLOW_NAME = "FRIDAY signed source release"
 ENVIRONMENT = "friday-release"
 TOKEN_KEY = "github_release_token"
 TOKEN_HELP = ("GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token. "
-              "Repository access: yalnız FRIDAY'ın deposu (JARV-S; adı değiştiyse yeni adıyla). Permissions: Actions = Read-only, "
+              f"Repository access: yalnız {REPOSITORY}. Permissions: Actions = Read-only, "
               "Deployments = Read and write. Süre: 1 yıl.")
 
 

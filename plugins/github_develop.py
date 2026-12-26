@@ -10,7 +10,7 @@ import time
 import tempfile
 from pathlib import Path
 
-from core.app_updater import REPOSITORY as REPO
+from core.app_updater import FORMER, REPOSITORY as REPO
 # Use the user's GitHub CLI credential just for this repository and invocation.
 _GH_GIT = ["git", "-c", "credential.https://github.com.helper=",
            "-c", "credential.https://github.com.helper=!gh auth git-credential"]
@@ -51,7 +51,7 @@ def _development_workspace(parent):
             channel = json.loads((path / "update_channel.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if isinstance(channel, dict) and channel.get("repository") == REPO:
+        if isinstance(channel, dict) and channel.get("repository") in (REPO, *FORMER):
             existing.append(path)
     return existing[0] if len(existing) == 1 else preferred
 

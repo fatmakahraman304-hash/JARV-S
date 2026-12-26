@@ -17,7 +17,7 @@ film FRIDAY'ından esinlenen holografik bir HUD'dur:
 
 ## Sistem denetimi (`denetim.html`)
 Web uygulamasında **04 DENETİM** düğmesi ya da doğrudan
-`https://<kullanıcı>.github.io/JARV-S/denetim.html` açılır. Sayfa kendini
+`https://<kullanıcı>.github.io/FRIDAY/denetim.html` açılır. Sayfa kendini
 otomatik dener:
 
 1. Bütün dosyalar ve yayın sürümü

@@ -37,7 +37,7 @@ final class Bridge {
     static boolean trustedOrigin(Uri origin) {
         return origin != null
                 && "https".equalsIgnoreCase(origin.getScheme())
-                && "fatmakahraman304-hash.github.io".equalsIgnoreCase(origin.getHost())
+                && ReceiverService.HOST.equalsIgnoreCase(origin.getHost())
                 && (origin.getPort() == -1 || origin.getPort() == 443);
     }
 
@@ -46,7 +46,7 @@ final class Bridge {
         try {
             Uri u = Uri.parse(url);
             String path = u.getPath();
-            return trustedOrigin(u) && path != null && path.startsWith("/JARV-S/");
+            return trustedOrigin(u) && path != null && path.startsWith("/" + ReceiverService.REPO + "/");
         } catch (Exception e) {
             return false;
         }

@@ -20,7 +20,8 @@ from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 import zipfile
 
-REPOSITORY = 'fatmakahraman304-hash/JARV-S'
+REPOSITORY = 'fatmakahraman304-hash/FRIDAY'
+FORMER = ('fatmakahraman304-hash/JARV-S',)        # its names before; an installation made then still says so
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 150 * 1024 * 1024
 DOWNLOAD_SECONDS = 120

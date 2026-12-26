@@ -27,7 +27,7 @@ def apply(target, progress=_say):
     if not (target / 'main.py').is_file() or not (target / 'ui.py').is_file():
         raise RuntimeError("Mevcut FRIDAY kurulum dizini bulunamadı.")
     channel = json.loads((target / 'update_channel.json').read_text('utf-8'))
-    if channel.get('repository') != app_updater.REPOSITORY:
+    if channel.get('repository') not in (app_updater.REPOSITORY, *app_updater.FORMER):
         raise RuntimeError("Hedef FRIDAY güncelleme kanalı doğrulanamadı.")
     source = app_updater.ROOT / 'requirements.txt'
     manifest = source.read_text('utf-8')

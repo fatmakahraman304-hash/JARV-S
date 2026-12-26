@@ -461,13 +461,13 @@ def open_url(url: str, name: str = "") -> tuple[bool, str]:
     return ok and "Error" not in out, ("Açıldı." if ok and "Error" not in out else out)
 
 
-ALICI_APK = "https://github.com/fatmakahraman304-hash/JARV-S/releases/download/alici/aether-alici.apk"
+ALICI_APK = "https://github.com/fatmakahraman304-hash/FRIDAY/releases/download/alici/aether-alici.apk"
 ALICI_PKG = "com.aether.alici"
 ALICI_A11Y = "com.aether.alici/com.aether.alici.RemoteAccessibility"
 
 
-ALICI_MANIFEST = "https://github.com/fatmakahraman304-hash/JARV-S/releases/download/alici/friday-alici.signed.json"
-ALICI_KEYRING = "https://github.com/fatmakahraman304-hash/JARV-S/releases/download/alici/friday-keyring.json"
+ALICI_MANIFEST = "https://github.com/fatmakahraman304-hash/FRIDAY/releases/download/alici/friday-alici.signed.json"
+ALICI_KEYRING = "https://github.com/fatmakahraman304-hash/FRIDAY/releases/download/alici/friday-keyring.json"
 
 
 def _download(url: str, limit: int) -> bytes:
@@ -525,7 +525,7 @@ def _fetch_alici(installed_code: int = 0) -> tuple[str | None, str, bool]:
     return path, "", verified
 
 
-ALICI_VERSION_URL = "https://github.com/fatmakahraman304-hash/JARV-S/releases/download/alici/alici-version.txt"
+ALICI_VERSION_URL = "https://github.com/fatmakahraman304-hash/FRIDAY/releases/download/alici/alici-version.txt"
 
 
 def receiver_versions(name: str = "") -> tuple[int, int]:

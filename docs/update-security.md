@@ -29,7 +29,7 @@ Her yol için: (1) ne iner, (2) nereden, (3) nasıl doğrulanır, (4) kim imzala
 düşürmeye karşı koruma, (6) tekrar oynatmaya karşı koruma, (7) hata olunca ne olur, (8) kalan risk.
 
 ### A. Kaynak güncellemesi — Git kurulumu (`app_updater.update`, `.git` var)
-1. `main` dalının yeni commit'i. 2. `https://github.com/fatmakahraman304-hash/JARV-S.git` (sabit depo).
+1. `main` dalının yeni commit'i. 2. `https://github.com/fatmakahraman304-hash/FRIDAY.git` (sabit depo).
 3. Kök kuruluysa: `friday-keyring.json` (kökle imzalı) → `friday-release.signed.json` (sürüm anahtarıyla
 imzalı, commit/kanal/ürün/platform bağlı) → `friday-source.zip` boyut+SHA-256 → içerik manifesti →
 **Git ağacındaki her dosyanın blob kimliği imzalı baytlarla birebir aynı mı** (fazla/eksik dosya, bağlantı,
